@@ -1,5 +1,6 @@
 package com.studio.jmeter;
 
+import com.studio.jmeter.compare.JmxCompareDialog;
 import com.studio.jmeter.mapper.VisualMapperFrame;
 import com.studio.jmeter.ui.Gui;
 import com.studio.jmeter.ui.TextComponentDecorator;
@@ -40,11 +41,13 @@ public class StudioMenu implements MenuCreator {
         m.addSeparator();
         add(m, "Variable Inspector...", KeyStroke.getKeyStroke(KeyEvent.VK_I, mask), new Runnable() { public void run() { VariableInspectorDialog.open(); } });
         add(m, "Visual Mapper...", KeyStroke.getKeyStroke(KeyEvent.VK_M, mask), new Runnable() { public void run() { VisualMapperFrame.open(); } });
+        add(m, "Compare JMX...", KeyStroke.getKeyStroke(KeyEvent.VK_D, mask), new Runnable() { public void run() { JmxCompareDialog.open(); } });
         m.addSeparator();
         add(m, "About Studio plugin", null, new Runnable() {
             public void run() {
-                Gui.info(Gui.frame(), "Studio JMeter Plugin 1.0.0\n\nRight-click any text field/body > Studio: Beautifier, Variables, JSON Path.\n"
+                Gui.info(Gui.frame(), "Studio JMeter Plugin 1.1.0\n\nRight-click any text field/body > Studio: Beautifier, Variables, JSON Path.\n"
                         + "Type ${ for variable auto-complete (Ctrl+Space also works).\n"
+                        + "Studio > Compare JMX... for smart correlation-aware JMX comparison & CSV export.\n"
                         + "Add > Listener > Studio Execution Mapper for the live execution map.");
             }
         });

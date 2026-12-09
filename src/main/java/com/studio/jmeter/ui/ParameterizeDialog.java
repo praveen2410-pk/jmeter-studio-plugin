@@ -138,9 +138,9 @@ final class ParameterizeDialog extends JDialog {
         vp.add(bottomOpts, BorderLayout.SOUTH);
         mid.add(vp, BorderLayout.SOUTH);
 
-        JButton add = new JButton("Add variable"), remove = new JButton("Remove"), ok = new JButton("Store"), cancel = new JButton("Cancel");
+        JButton ok = new JButton("Store"), add = new JButton("Add variable"), remove = new JButton("Remove"), cancel = new JButton("Cancel");
         JPanel btn = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        btn.add(add); btn.add(remove); btn.add(ok); btn.add(cancel);
+        btn.add(ok); btn.add(add); btn.add(remove); btn.add(cancel);
 
         JPanel root = new JPanel(new BorderLayout(8, 8));
         root.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 10, 10));
