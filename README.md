@@ -13,7 +13,16 @@ mvn clean package -Pinstall -Djmeter.home=C:/apache-jmeter-5.6.3     # builds an
 * **Variable Inspector...** (`Ctrl+Alt+I`): Clean 6-section variable explorer, editor, and CSV column manager.
 * **Visual Mapper...** (`Ctrl+Alt+M`): Hierarchy viewer, API dependency graph, and live execution map (with *Add > Listener > Studio Execution Mapper*).
 * **Compare JMX...** (`Ctrl+Alt+D`): Transaction-aware JMX comparison, auto-correlate merge, and CSV export.
+* **Dark Liquid Glass** *(checkbox, unchecked by default)*: Opt-in frosted dark theme built on `Darklaf - One Dark`. Leaves JMeter's `Options > Look and Feel` undisturbed unless checked; unchecking restores JMeter's default `Metal` Look & Feel. Switching prompts JMeter's standard Restart dialog and applies cleanly with or without restart.
 * **About Studio plugin**: Version and quick shortcuts overview.
+
+---
+
+## Dark Liquid Glass UI (`Studio > Dark Liquid Glass`)
+* **Semantic Frosted Toolbar Pills**: Emerald green **Run** pill, ruby **Stop / Shutdown** pills, sapphire **File / Open / Save / Templates** pills, violet **Search / Reset / Clear** pills, teal **Start no timers**, and a frosted **Logs / Warning** counter pill.
+* **Capsule `()` Inputs & Dropdowns**: Single-line text fields (`Name`, `Comments`, `Protocol`, `Server Name or IP`, `Port`, `Path`, etc.) and `JComboBox` dropdowns use smooth full-capsule rounded ends with zero sharp corners and soft focus halos.
+* **Smooth Navigation Menus**: Rounded 14px frosted glass dropdown popups (`File`, `Edit`, `Search`, `Run`, `Options`, `Tools`, `Studio`, `Help`, and right-click menus) with rounded selection pills.
+* **Native Look & Feel Safety**: Choosing any theme under `Options > Look and Feel` automatically unchecks and uninstalls Dark Liquid Glass overrides; JMeter `JOptionPane` confirmation/restart dialogs always preserve native Look & Feel dimensions and `Yes` / `No` buttons.
 
 ---
 
