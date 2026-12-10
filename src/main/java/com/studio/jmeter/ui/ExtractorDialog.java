@@ -6,6 +6,7 @@ import com.studio.jmeter.beautify.XPathBuilder;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -139,26 +140,26 @@ final class ExtractorDialog extends JDialog {
         validationLog.setLineWrap(true);
         validationLog.setWrapStyleWord(true);
         validationLog.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
-        validationLog.setBackground(new Color(248, 248, 248));
+        validationLog.setBackground(StudioUi.surfaceBackground());
         validationLog.setText("Click 'Validate Expression' to test the expression output.");
-        JScrollPane logScroll = new JScrollPane(validationLog);
+        JScrollPane logScroll = StudioUi.smoothScroll(validationLog);
         logScroll.setBorder(BorderFactory.createTitledBorder("Validation Output"));
         g.gridx = 0; g.gridy = row; g.gridwidth = 2; g.weightx = 1; g.weighty = 1; g.fill = GridBagConstraints.BOTH;
         f.add(logScroll, g);
 
-        JButton validate = new JButton("Validate Expression");
-        JButton ok = new JButton("Create Extractor and Replace the variable");
-        JButton cancel = new JButton("Cancel");
+        JButton validate = StudioUi.secondaryButton("Validate Expression");
+        JButton ok = StudioUi.primaryButton("Create Extractor and Replace the variable");
+        JButton cancel = StudioUi.secondaryButton("Cancel");
         validate.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent ev) { hasValidated = true; updateValidationLog(); }
         });
         ok.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { create(); } });
         cancel.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { dispose(); } });
-        JPanel b = new JPanel();
+        JPanel b = new JPanel(new FlowLayout(FlowLayout.RIGHT, StudioUi.GAP, 2));
         b.add(validate); b.add(ok); b.add(cancel);
 
-        JPanel root = new JPanel(new BorderLayout(6, 6));
-        root.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        JPanel root = new JPanel(new BorderLayout(StudioUi.GAP, StudioUi.GAP));
+        root.setBorder(StudioUi.outerBorder());
         root.add(f, BorderLayout.CENTER); root.add(b, BorderLayout.SOUTH);
         setContentPane(root);
         setMinimumSize(new java.awt.Dimension(660, 480));

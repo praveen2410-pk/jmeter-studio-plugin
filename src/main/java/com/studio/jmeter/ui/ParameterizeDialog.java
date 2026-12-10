@@ -143,24 +143,28 @@ final class ParameterizeDialog extends JDialog {
         g.gridx = 1; g.weightx = 1; top.add(store, g);
 
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        table.setRowHeight(24);
-        table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
+        StudioUi.styleTable(table);
+        table.setDefaultRenderer(Object.class, StudioUi.paddedCellRenderer());
         table.getColumnModel().getColumn(1).setPreferredWidth(200);
         values.setLineWrap(false);
+        values.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
 
-        JPanel mid = new JPanel(new BorderLayout(6, 6));
-        mid.add(new JScrollPane(table), BorderLayout.CENTER);
+        JPanel mid = new JPanel(new BorderLayout(StudioUi.GAP, StudioUi.GAP));
+        mid.setOpaque(false);
+        mid.add(StudioUi.smoothScroll(table), BorderLayout.CENTER);
         JPanel vp = new JPanel(new BorderLayout(4, 4));
+        vp.setOpaque(false);
         vp.add(valuesLabel, BorderLayout.NORTH);
-        vp.add(new JScrollPane(values), BorderLayout.CENTER);
+        vp.add(StudioUi.smoothScroll(values), BorderLayout.CENTER);
         mid.add(vp, BorderLayout.SOUTH);
 
-        JButton addVar = new JButton("Add variable");
-        JPanel btn = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+        JButton addVar = StudioUi.primaryButton("Add variable");
+        JPanel btn = new JPanel(new FlowLayout(FlowLayout.RIGHT, StudioUi.GAP, 2));
+        btn.setOpaque(false);
         btn.add(addVar);
 
-        JPanel root = new JPanel(new BorderLayout(8, 8));
-        root.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        JPanel root = new JPanel(new BorderLayout(StudioUi.GAP, StudioUi.GAP));
+        root.setBorder(StudioUi.outerBorder());
         root.add(top, BorderLayout.NORTH); root.add(mid, BorderLayout.CENTER); root.add(btn, BorderLayout.SOUTH);
         setContentPane(root);
         setSize(680, 410);
