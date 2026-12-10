@@ -36,6 +36,7 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.DefaultEditorKit;
 import javax.swing.text.Document;
 import javax.swing.text.JTextComponent;
+import org.apache.jmeter.gui.GuiPackage;
 
 /**
  * Adds the "Studio" submenu to the right-click menu of every JMeter text editor and hooks keyboard shortcuts
@@ -54,7 +55,7 @@ public final class TextComponentDecorator implements AWTEventListener {
     private TextComponentDecorator() { }
 
     public static synchronized void install() {
-        if (installed) return;
+        if (installed || GuiPackage.getInstance() == null) return;
         installed = true;
         Toolkit.getDefaultToolkit().addAWTEventListener(new TextComponentDecorator(), AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
     }
@@ -103,6 +104,7 @@ public final class TextComponentDecorator implements AWTEventListener {
 
     // -------------------------------------------------------------- decorate
     private static void decorate(final JTextComponent c) {
+        if (GuiPackage.getInstance() == null) return;
         if (c.getClientProperty(KEY) != null) return;
         c.putClientProperty(KEY, Boolean.TRUE);
         JPopupMenu pm = c.getComponentPopupMenu();

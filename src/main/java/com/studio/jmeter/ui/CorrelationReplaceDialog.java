@@ -38,10 +38,11 @@ final class CorrelationReplaceDialog extends JDialog {
     private final JLabel line1 = new JLabel();
     private final JLabel line2 = new JLabel();
     private final JLabel line3 = new JLabel();
-    private final JPanel buttonBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 4));
+    private final JPanel buttonBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, StudioUi.GAP, 2));
     private int currentIndex = 0;
 
     static void open(JMeterTreeNode target, String varName, String findValue) {
+        if (GuiPackage.getInstance() == null) return;
         new CorrelationReplaceDialog(target, varName, findValue).setVisible(true);
     }
 
@@ -66,8 +67,8 @@ final class CorrelationReplaceDialog extends JDialog {
 
         showInitialButtons();
 
-        JPanel root = new JPanel(new BorderLayout(8, 8));
-        root.setBorder(BorderFactory.createEmptyBorder(10, 12, 8, 12));
+        JPanel root = new JPanel(new BorderLayout(StudioUi.GAP, StudioUi.GAP));
+        root.setBorder(StudioUi.outerBorder());
         root.add(info, BorderLayout.CENTER);
         root.add(buttonBar, BorderLayout.SOUTH);
         setContentPane(root);
@@ -92,9 +93,9 @@ final class CorrelationReplaceDialog extends JDialog {
 
     private void showInitialButtons() {
         buttonBar.removeAll();
-        JButton manual = new JButton("Replace Manually");
-        JButton replaceAll = new JButton("Replace All (" + occurrences.size() + ")");
-        JButton cancel = new JButton("Cancel");
+        JButton manual = StudioUi.secondaryButton("Replace Manually");
+        JButton replaceAll = StudioUi.primaryButton("Replace All (" + occurrences.size() + ")");
+        JButton cancel = StudioUi.secondaryButton("Cancel");
 
         manual.setEnabled(!occurrences.isEmpty());
         replaceAll.setEnabled(!occurrences.isEmpty());
@@ -128,9 +129,9 @@ final class CorrelationReplaceDialog extends JDialog {
 
     private void showManualButtons() {
         buttonBar.removeAll();
-        JButton replace = new JButton("Replace");
-        JButton skip = new JButton("Skip");
-        JButton replaceAll = new JButton("Replace All");
+        JButton replace = StudioUi.primaryButton("Replace");
+        JButton skip = StudioUi.secondaryButton("Skip");
+        JButton replaceAll = StudioUi.secondaryButton("Replace All");
 
         replace.addActionListener(new ActionListener() {
             @Override public void actionPerformed(ActionEvent e) { stepManual(true); }

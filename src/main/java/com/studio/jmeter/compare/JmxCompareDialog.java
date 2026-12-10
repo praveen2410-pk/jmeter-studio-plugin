@@ -12,6 +12,7 @@ import com.studio.jmeter.compare.JmxMerger.MergeReport;
 import com.studio.jmeter.compare.JmxScript.Param;
 import com.studio.jmeter.compare.JmxScript.SamplerDef;
 import com.studio.jmeter.ui.Gui;
+import com.studio.jmeter.ui.StudioUi;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -19,19 +20,24 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.GridLayout;
 import java.awt.Insets;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import javax.swing.BorderFactory;
@@ -64,9 +70,9 @@ import org.apache.jmeter.gui.GuiPackage;
 import org.apache.jmeter.gui.tree.JMeterTreeNode;
 
 /**
- * Clean, transaction-focused comparison dialog between the Enhanced JMX (baseline)
- * and a Newly Recorded JMX, supporting Thread Group / Transaction stepping,
- * modification category filters, CSV export, and one-click auto-correlated merge.
+ * Sleek Dark Liquid Glass JMX Comparison dialog:
+ * frosted top card, dot summary strip, 28px sortable table with pastel status pills,
+ * Thread Group / Transaction stepping, side-by-side Enhanced vs Recorded URL inspection, CSV export, and merge.
  */
 public final class JmxCompareDialog extends JDialog {
     private static final String ALL_TG = "All Thread Groups";
@@ -78,30 +84,38 @@ public final class JmxCompareDialog extends JDialog {
 
     private final JRadioButton useOpenPlan = new JRadioButton("Loaded Plan", true);
     private final JRadioButton useBaselineFile = new JRadioButton("Enhanced File:", false);
-    private final JTextField baselinePath = new JTextField(24);
-    private final JButton browseBaseline = new JButton("Browse...");
+    private final JTextField baselinePath = new JTextField(22);
+    private final JButton browseBaseline = StudioUi.secondaryButton("Browse...");
 
-    private final JTextField recordedPath = new JTextField(28);
-    private final JButton browseRecorded = new JButton("Browse .jmx...");
-    private final JButton compareBtn = new JButton("Compare");
+    private final JTextField recordedPath = new JTextField(24);
+    private final JButton browseRecorded = StudioUi.secondaryButton("Choose Recorded .jmx...");
+    private final JLabel recordedFileSize = new JLabel("");
+    private final JButton compareBtn = StudioUi.secondaryButton("Compare");
+    private final JCheckBox hideMatchedChk = new JCheckBox("Hide matched (parameterized)", true);
+    private final JCheckBox exportAddedOnlyChk = new JCheckBox("Export ADDED only", true);
+    private final JButton exportCsvBtn = StudioUi.primaryButton("Export CSV...");
 
     private final JComboBox<String> tgFilter = new JComboBox<String>(new String[]{ALL_TG});
     private final JComboBox<String> txFilter = new JComboBox<String>(new String[]{ALL_TX});
-    private final JButton prevTxBtn = new JButton("<");
-    private final JButton nextTxBtn = new JButton(">");
-
+    private final JButton prevTxBtn = StudioUi.secondaryButton("<");
+    private final JButton nextTxBtn = StudioUi.secondaryButton(">");
     private final JComboBox<String> showFilter = new JComboBox<String>(new String[]{
-            "All Changes (Added / Modified / Duplicate / Removed)",
-            "New APIs Added",
-            "Duplicate Calls (Same Transaction)",
+            "All Statuses",
+            "New APIs (ADDED)",
+            "Duplicate Calls (DUPLICATE)",
             "Modified (All)",
             "Modified: Payload / Body",
-            "Modified: Path / Query Params",
+            "Modified: Path / Query",
             "Modified: Headers",
-            "Removed / Deleted APIs",
-            "All (incl. Identical / Correlated)"
+            "Removed (REMOVED)"
     });
     private final JTextField searchField = new JTextField(14);
+
+    private final JLabel dotAdded = new JLabel("0 Added");
+    private final JLabel dotModified = new JLabel("0 Modified");
+    private final JLabel dotDuplicate = new JLabel("0 Duplicate");
+    private final JLabel dotRemoved = new JLabel("0 Removed");
+    private final JLabel dotMatched = new JLabel("0 Matched");
     private final JLabel summaryLabel = new JLabel("Choose a newly recorded .jmx file and click Compare.");
 
     private final DefaultTableModel summaryModel = roModel(new String[]{
@@ -114,6 +128,7 @@ public final class JmxCompareDialog extends JDialog {
     });
     private final JTable detailTable = new JTable(detailModel);
 
+    private final JLabel diffSummaryLine = new JLabel("Select a row above to compare Enhanced vs Recorded URL and payload details.");
     private final JTextArea enhancedPreview = monoArea();
     private final JTextArea recordedPreview = monoArea();
 
@@ -124,6 +139,7 @@ public final class JmxCompareDialog extends JDialog {
     private final List<ChangeDetail> shownDetails = new ArrayList<ChangeDetail>();
 
     public static void open() {
+        if (GuiPackage.getInstance() == null) return;
         if (instance == null || !instance.isDisplayable()) instance = new JmxCompareDialog();
         instance.refreshOnOpen();
         instance.setVisible(true);
@@ -133,13 +149,20 @@ public final class JmxCompareDialog extends JDialog {
     private JmxCompareDialog() {
         super(Gui.frame(), "Studio - Smart JMX Comparison", false);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(1220, 780);
+        setSize(1240, 800);
         setLocationRelativeTo(Gui.frame());
-        if (!lastRecordedPath.isEmpty()) recordedPath.setText(lastRecordedPath);
+        if (!lastRecordedPath.isEmpty()) {
+            recordedPath.setText(lastRecordedPath);
+            updateRecordedSizeLabel(new File(lastRecordedPath));
+        }
 
         ButtonGroup bg = new ButtonGroup();
         bg.add(useOpenPlan);
         bg.add(useBaselineFile);
+        useOpenPlan.setOpaque(false);
+        useBaselineFile.setOpaque(false);
+        hideMatchedChk.setOpaque(false);
+        exportAddedOnlyChk.setOpaque(false);
         baselinePath.setEnabled(false);
         browseBaseline.setEnabled(false);
 
@@ -164,6 +187,12 @@ public final class JmxCompareDialog extends JDialog {
         compareBtn.addActionListener(new ActionListener() {
             @Override public void actionPerformed(ActionEvent e) { runCompare(); }
         });
+        exportCsvBtn.addActionListener(new ActionListener() {
+            @Override public void actionPerformed(ActionEvent e) { exportCsv(exportAddedOnlyChk.isSelected()); }
+        });
+        hideMatchedChk.addActionListener(new ActionListener() {
+            @Override public void actionPerformed(ActionEvent e) { applyFilter(); }
+        });
 
         tgFilter.addActionListener(new ActionListener() {
             @Override public void actionPerformed(ActionEvent e) {
@@ -177,6 +206,8 @@ public final class JmxCompareDialog extends JDialog {
                 if (!updatingScopeCombos) applyFilter();
             }
         });
+        prevTxBtn.setMargin(new Insets(4, 9, 4, 9));
+        nextTxBtn.setMargin(new Insets(4, 9, 4, 9));
         prevTxBtn.setToolTipText("Previous Transaction");
         nextTxBtn.setToolTipText("Next Transaction");
         prevTxBtn.addActionListener(new ActionListener() {
@@ -195,14 +226,13 @@ public final class JmxCompareDialog extends JDialog {
             public void changedUpdate(DocumentEvent e) { applyFilter(); }
         });
 
-        // Clean 3-row header
-        JPanel top = new JPanel(new GridBagLayout());
-        top.setBorder(BorderFactory.createEmptyBorder(6, 6, 4, 6));
+        // Frosted glass header card
+        JPanel top = StudioUi.cardPanel(new GridBagLayout());
         GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(2, 4, 2, 4);
+        g.insets = new Insets(3, 4, 3, 4);
         g.anchor = GridBagConstraints.WEST;
 
-        // Row 0: Baseline + Recorded
+        // Row 0: Baseline
         g.gridx = 0; g.gridy = 0;
         top.add(new JLabel("Enhanced (Main):"), g);
         g.gridx = 1;
@@ -214,43 +244,65 @@ public final class JmxCompareDialog extends JDialog {
         g.gridx = 4; g.weightx = 0; g.fill = GridBagConstraints.NONE;
         top.add(browseBaseline, g);
 
+        // Row 1: Recorded file + Compare + Export CSV toolbar
         g.gridx = 0; g.gridy = 1;
-        top.add(new JLabel("New Recorded (.jmx):"), g);
-        g.gridx = 1; g.gridwidth = 3; g.weightx = 1; g.fill = GridBagConstraints.HORIZONTAL;
+        top.add(new JLabel("Recorded (.jmx):"), g);
+        g.gridx = 1; g.gridwidth = 2; g.weightx = 1; g.fill = GridBagConstraints.HORIZONTAL;
         top.add(recordedPath, g);
-        g.gridx = 4; g.gridwidth = 1; g.weightx = 0; g.fill = GridBagConstraints.NONE;
-        JPanel go = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        g.gridx = 3; g.gridwidth = 2; g.weightx = 0; g.fill = GridBagConstraints.NONE;
+        JPanel go = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        go.setOpaque(false);
+        recordedFileSize.setForeground(StudioUi.mutedForeground());
         go.add(browseRecorded);
+        go.add(recordedFileSize);
         go.add(compareBtn);
+        go.add(hideMatchedChk);
+        go.add(exportAddedOnlyChk);
+        go.add(exportCsvBtn);
         top.add(go, g);
 
-        // Row 2: Scope (Thread Group + Transaction stepping) & Show filter
-        JPanel scopeBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        // Row 2: Thread Group / Transaction stepping & filters
+        JPanel scopeBar = new JPanel(new FlowLayout(FlowLayout.LEFT, StudioUi.GAP, 2));
+        scopeBar.setOpaque(false);
         scopeBar.add(new JLabel("Thread Group:"));
         scopeBar.add(tgFilter);
         scopeBar.add(new JLabel("Transaction:"));
         scopeBar.add(txFilter);
         scopeBar.add(prevTxBtn);
         scopeBar.add(nextTxBtn);
-        scopeBar.add(new JLabel("Show:"));
+        scopeBar.add(new JLabel("Filter:"));
         scopeBar.add(showFilter);
         scopeBar.add(new JLabel("Search:"));
         scopeBar.add(searchField);
         g.gridx = 0; g.gridy = 2; g.gridwidth = 5; g.fill = GridBagConstraints.HORIZONTAL;
         top.add(scopeBar, g);
 
-        // Row 3: Summary banner
-        JPanel sumBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        summaryLabel.setFont(summaryLabel.getFont().deriveFont(Font.BOLD));
+        // Dot summary strip
+        JPanel sumBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 3));
+        sumBar.setOpaque(false);
+        configureDot(dotAdded, StudioUi.validDotColor());
+        configureDot(dotModified, StudioUi.warnDotColor());
+        configureDot(dotDuplicate, StudioUi.duplicateDotColor());
+        configureDot(dotRemoved, StudioUi.errorDotColor());
+        configureDot(dotMatched, StudioUi.mutedForeground());
+        summaryLabel.setForeground(StudioUi.mutedForeground());
+        sumBar.add(dotAdded);
+        sumBar.add(dotModified);
+        sumBar.add(dotDuplicate);
+        sumBar.add(dotRemoved);
+        sumBar.add(dotMatched);
         sumBar.add(summaryLabel);
-        g.gridy = 3;
-        top.add(sumBar, g);
 
-        // Summary table (top section - vertical & horizontal scroll)
+        JPanel northStack = new JPanel(new BorderLayout(0, 6));
+        northStack.setOpaque(false);
+        northStack.add(top, BorderLayout.CENTER);
+        northStack.add(sumBar, BorderLayout.SOUTH);
+
+        // Spacious sortable JTable
+        StudioUi.styleTable(summaryTable);
         summaryTable.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-        summaryTable.setRowHeight(24);
         summaryTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        summaryTable.setAutoCreateRowSorter(false);
+        summaryTable.setAutoCreateRowSorter(true);
         summaryTable.setDefaultRenderer(Object.class, new SummaryRenderer());
         summaryTable.getColumnModel().getColumn(0).setPreferredWidth(165);
         summaryTable.getColumnModel().getColumn(1).setPreferredWidth(155);
@@ -267,16 +319,19 @@ public final class JmxCompareDialog extends JDialog {
         });
         summaryTable.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
-                int r = summaryTable.getSelectedRow();
-                if (e.getClickCount() == 2 && r >= 0 && r < shownDiffs.size()) {
-                    SamplerDiff sd = shownDiffs.get(r);
-                    if (sd.enhanced != null && sd.enhanced.treeNode != null) Gui.select(sd.enhanced.treeNode);
+                int vr = summaryTable.getSelectedRow();
+                if (e.getClickCount() == 2 && vr >= 0) {
+                    int mr = summaryTable.convertRowIndexToModel(vr);
+                    if (mr >= 0 && mr < shownDiffs.size()) {
+                        SamplerDiff sd = shownDiffs.get(mr);
+                        if (sd.enhanced != null && sd.enhanced.treeNode != null) Gui.select(sd.enhanced.treeNode);
+                    }
                 }
             }
         });
 
-        // Detail panel (bottom section - vertical & horizontal scroll)
-        detailTable.setRowHeight(22);
+        // Detail panel
+        StudioUi.styleTable(detailTable);
         detailTable.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         detailTable.setDefaultRenderer(Object.class, new DetailRenderer());
         detailTable.getColumnModel().getColumn(0).setPreferredWidth(185);
@@ -284,51 +339,74 @@ public final class JmxCompareDialog extends JDialog {
         detailTable.getColumnModel().getColumn(2).setPreferredWidth(420);
         detailTable.getColumnModel().getColumn(3).setPreferredWidth(420);
 
-        JScrollPane enhScroll = new JScrollPane(enhancedPreview,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        JScrollPane recScroll = new JScrollPane(recordedPreview,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        JScrollPane enhScroll = StudioUi.smoothScroll(enhancedPreview);
+        JScrollPane recScroll = StudioUi.smoothScroll(recordedPreview);
 
-        JPanel sideBySide = new JPanel(new GridLayout(1, 2, 8, 0));
-        JPanel leftBox = new JPanel(new BorderLayout(2, 2));
-        leftBox.add(new JLabel(" Enhanced (Main)"), BorderLayout.NORTH);
+        JPanel leftBox = new JPanel(new BorderLayout(0, 4));
+        leftBox.setOpaque(false);
+        JLabel enhTitle = new JLabel("Enhanced URL (Current Test Plan)");
+        enhTitle.setFont(enhTitle.getFont().deriveFont(Font.BOLD));
+        leftBox.add(enhTitle, BorderLayout.NORTH);
         leftBox.add(enhScroll, BorderLayout.CENTER);
-        JPanel rightBox = new JPanel(new BorderLayout(2, 2));
-        rightBox.add(new JLabel(" Recorded (New)"), BorderLayout.NORTH);
+
+        JPanel rightBox = new JPanel(new BorderLayout(0, 4));
+        rightBox.setOpaque(false);
+        JLabel recTitle = new JLabel("Recorded URL (Imported .jmx)");
+        recTitle.setFont(recTitle.getFont().deriveFont(Font.BOLD));
+        rightBox.add(recTitle, BorderLayout.NORTH);
         rightBox.add(recScroll, BorderLayout.CENTER);
-        sideBySide.add(leftBox);
-        sideBySide.add(rightBox);
 
-        JScrollPane detailScroll = new JScrollPane(detailTable,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+        JSplitPane sideSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftBox, rightBox);
+        sideSplit.setResizeWeight(0.5);
+        sideSplit.setBorder(null);
+        sideSplit.setContinuousLayout(true);
+
+        JPanel sidePanel = new JPanel(new BorderLayout(0, 6));
+        sidePanel.setOpaque(false);
+        sidePanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        diffSummaryLine.setForeground(StudioUi.mutedForeground());
+        sidePanel.add(diffSummaryLine, BorderLayout.NORTH);
+        sidePanel.add(sideSplit, BorderLayout.CENTER);
+
         JTabbedPane detailTabs = new JTabbedPane();
-        detailTabs.addTab("Field & Path Changes", detailScroll);
-        detailTabs.addTab("Request Comparison (Side-by-Side)", sideBySide);
-        detailTabs.setMinimumSize(new Dimension(200, 150));
+        detailTabs.addTab("URL & Request Comparison (Side-by-Side)", sidePanel);
+        detailTabs.addTab("Field & Path Changes", StudioUi.smoothScroll(detailTable));
+        detailTabs.setMinimumSize(new Dimension(220, 160));
 
-        JScrollPane summaryScroll = new JScrollPane(summaryTable,
-                JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        summaryScroll.setMinimumSize(new Dimension(200, 150));
+        JScrollPane summaryScroll = StudioUi.smoothScroll(summaryTable);
+        summaryScroll.setMinimumSize(new Dimension(220, 160));
 
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, summaryScroll, detailTabs);
         split.setResizeWeight(0.55);
+        split.setBorder(null);
         split.setContinuousLayout(true);
 
         // Bottom actions
-        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        bottom.add(btn("Import & Auto-Correlate Selected...", new Runnable() { public void run() { mergeSelected(false); } }));
-        bottom.add(btn("Import All Additions...", new Runnable() { public void run() { mergeSelected(true); } }));
-        bottom.add(btn("Export New Additions CSV...", new Runnable() { public void run() { exportCsv(true); } }));
-        bottom.add(btn("Export Full Diff CSV...", new Runnable() { public void run() { exportCsv(false); } }));
-        bottom.add(btn("Copy Summary", new Runnable() { public void run() { copySummary(); } }));
-        bottom.add(btn("Refresh", new Runnable() { public void run() { refreshOpenPlanLabel(); runCompare(); } }));
+        JPanel bottom = new JPanel(new BorderLayout(StudioUi.GAP, 0));
+        bottom.setOpaque(false);
+        JPanel leftBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, StudioUi.GAP, 2));
+        leftBtns.setOpaque(false);
+        leftBtns.add(btn("Import & Auto-Correlate Selected...", new Runnable() { public void run() { mergeSelected(false); } }));
+        leftBtns.add(btn("Import All Additions...", new Runnable() { public void run() { mergeSelected(true); } }));
 
-        JPanel root = new JPanel(new BorderLayout(6, 6));
-        root.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
-        root.add(top, BorderLayout.NORTH);
+        JPanel rightBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, StudioUi.GAP, 2));
+        rightBtns.setOpaque(false);
+        rightBtns.add(btn("Copy Summary", new Runnable() { public void run() { copySummary(); } }));
+        rightBtns.add(btn("Refresh", new Runnable() { public void run() { refreshOpenPlanLabel(); runCompare(); } }));
+        bottom.add(leftBtns, BorderLayout.WEST);
+        bottom.add(rightBtns, BorderLayout.EAST);
+
+        JPanel root = new JPanel(new BorderLayout(StudioUi.GAP, StudioUi.GAP));
+        root.setBorder(StudioUi.outerBorder());
+        root.add(northStack, BorderLayout.NORTH);
         root.add(split, BorderLayout.CENTER);
         root.add(bottom, BorderLayout.SOUTH);
         setContentPane(root);
+    }
+
+    private static void configureDot(JLabel label, Color color) {
+        label.setIcon(StudioUi.dotIcon(color, 8));
+        label.setIconTextGap(5);
     }
 
     private void refreshOnOpen() {
@@ -339,6 +417,7 @@ public final class JmxCompareDialog extends JDialog {
         }
         String rec = recordedPath.getText().trim();
         if (!rec.isEmpty() && new File(rec).isFile()) {
+            updateRecordedSizeLabel(new File(rec));
             runCompare();
         } else {
             lastResult = null;
@@ -348,6 +427,7 @@ public final class JmxCompareDialog extends JDialog {
             shownDetails.clear();
             enhancedPreview.setText("");
             recordedPreview.setText("");
+            updateDotStrip(0, 0, 0, 0, 0, 0);
             summaryLabel.setText("Choose a newly recorded .jmx file and click Compare.");
         }
     }
@@ -366,8 +446,23 @@ public final class JmxCompareDialog extends JDialog {
         File f = fc.getSelectedFile();
         lastDir = f.getParentFile();
         target.setText(f.getAbsolutePath());
-        if (target == recordedPath) lastRecordedPath = f.getAbsolutePath();
+        if (target == recordedPath) {
+            lastRecordedPath = f.getAbsolutePath();
+            updateRecordedSizeLabel(f);
+        }
         return true;
+    }
+
+    private void updateRecordedSizeLabel(File f) {
+        if (f != null && f.isFile()) {
+            long b = f.length();
+            String sz = b < 1024 ? b + " B"
+                    : (b < 1024 * 1024 ? String.format(Locale.US, "%.1f KB", b / 1024.0)
+                    : String.format(Locale.US, "%.2f MB", b / (1024.0 * 1024.0)));
+            recordedFileSize.setText("(" + sz + ")");
+        } else {
+            recordedFileSize.setText("");
+        }
     }
 
     private static File defaultDir() {
@@ -391,6 +486,7 @@ public final class JmxCompareDialog extends JDialog {
             Gui.error(this, "Recorded .jmx file not found:\n" + recPath);
             return;
         }
+        updateRecordedSizeLabel(recFile);
 
         final boolean openPlanMode = useOpenPlan.isSelected();
         final JmxScript openSnapshot;
@@ -522,6 +618,7 @@ public final class JmxCompareDialog extends JDialog {
         String selectedTg = tgFilter.getSelectedIndex() <= 0 ? null : String.valueOf(tgFilter.getSelectedItem());
         String selectedTx = txFilter.getSelectedIndex() <= 0 ? null : String.valueOf(txFilter.getSelectedItem());
         int mode = showFilter.getSelectedIndex();
+        boolean hideMatched = hideMatchedChk.isSelected();
         String q = searchField.getText().trim().toLowerCase();
 
         int scopeAdd = 0, scopeDup = 0, scopeMod = 0, scopeRem = 0, scopeMatch = 0, scopeSkipped = 0;
@@ -539,6 +636,7 @@ public final class JmxCompareDialog extends JDialog {
             }
             scopeSkipped += sd.skippedCorrelations.size();
 
+            if (hideMatched && sd.status == Status.MATCHED && mode == 0) continue;
             if (!matchesShowMode(sd, mode)) continue;
 
             if (!q.isEmpty()) {
@@ -548,7 +646,7 @@ public final class JmxCompareDialog extends JDialog {
             }
             shownDiffs.add(sd);
             summaryModel.addRow(new Object[]{
-                    sd.status.label,
+                    sd.status,
                     sd.threadGroup(),
                     sd.transaction(),
                     sd.method(),
@@ -558,48 +656,57 @@ public final class JmxCompareDialog extends JDialog {
             });
         }
 
-        summaryLabel.setText(String.format(
-                "Showing %d rows  |  +%d Added  |  x%d Duplicates  |  ~%d Modified  |  -%d Removed  |  =%d Identical/Correlated (%d vars skipped)",
-                shownDiffs.size(), scopeAdd, scopeDup, scopeMod, scopeRem, scopeMatch, scopeSkipped));
+        updateDotStrip(scopeAdd, scopeMod, scopeDup, scopeRem, scopeMatch, scopeSkipped);
 
         if (!shownDiffs.isEmpty()) {
             summaryTable.setRowSelectionInterval(0, 0);
+        } else {
+            diffSummaryLine.setText("No matching items for the current filter.");
         }
+    }
+
+    private void updateDotStrip(int add, int mod, int dup, int rem, int match, int skipped) {
+        dotAdded.setText(add + " Added");
+        dotModified.setText(mod + " Modified");
+        dotDuplicate.setText(dup + " Duplicate");
+        dotRemoved.setText(rem + " Removed");
+        dotMatched.setText(match + " Matched");
+        summaryLabel.setText("•  " + shownDiffs.size() + " shown  (" + skipped + " correlated vars skipped)");
     }
 
     private static boolean matchesShowMode(SamplerDiff sd, int mode) {
         switch (mode) {
-            case 0: // All Changes (Added / Modified / Duplicate / Removed)
-                return sd.status != Status.MATCHED;
-            case 1: // New APIs Added
-                return sd.status == Status.ADDED;
-            case 2: // Duplicate Calls (Same Transaction)
-                return sd.status == Status.DUPLICATE;
-            case 3: // Modified (All)
-                return sd.status == Status.MODIFIED || sd.status == Status.VALUE_CHANGED;
-            case 4: // Modified: Payload / Body
-                return (sd.status == Status.MODIFIED || sd.status == Status.VALUE_CHANGED) && sd.hasPayloadChanges();
-            case 5: // Modified: Path / Query Params
-                return (sd.status == Status.MODIFIED || sd.status == Status.VALUE_CHANGED) && sd.hasPathOrQueryChanges();
-            case 6: // Modified: Headers
-                return (sd.status == Status.MODIFIED || sd.status == Status.VALUE_CHANGED) && sd.hasHeaderChanges();
-            case 7: // Removed / Deleted APIs
-                return sd.status == Status.REMOVED;
-            default: // All (incl. Identical / Correlated)
-                return true;
+            case 0: return true;
+            case 1: return sd.status == Status.ADDED;
+            case 2: return sd.status == Status.DUPLICATE;
+            case 3: return sd.status == Status.MODIFIED || sd.status == Status.VALUE_CHANGED;
+            case 4: return (sd.status == Status.MODIFIED || sd.status == Status.VALUE_CHANGED) && sd.hasPayloadChanges();
+            case 5: return (sd.status == Status.MODIFIED || sd.status == Status.VALUE_CHANGED) && sd.hasPathOrQueryChanges();
+            case 6: return (sd.status == Status.MODIFIED || sd.status == Status.VALUE_CHANGED) && sd.hasHeaderChanges();
+            case 7: return sd.status == Status.REMOVED;
+            default: return true;
         }
     }
 
     private void showSelectedDetails() {
         detailModel.setRowCount(0);
         shownDetails.clear();
-        int r = summaryTable.getSelectedRow();
-        if (r < 0 || r >= shownDiffs.size()) {
+        int vr = summaryTable.getSelectedRow();
+        if (vr < 0) {
+            diffSummaryLine.setText("Select a row above to compare Enhanced vs Recorded URL and payload details.");
             enhancedPreview.setText("");
             recordedPreview.setText("");
             return;
         }
-        SamplerDiff sd = shownDiffs.get(r);
+        int mr = summaryTable.convertRowIndexToModel(vr);
+        if (mr < 0 || mr >= shownDiffs.size()) return;
+
+        SamplerDiff sd = shownDiffs.get(mr);
+        String line = "[" + sd.status.label + "]  " + sd.method() + " " + sd.displayPath();
+        if (!"-".equals(sd.additionsSummary())) line += "   —   " + sd.additionsSummary();
+        else if (!"-".equals(sd.skippedSummary())) line += "   —   Correlated: " + sd.skippedSummary();
+        diffSummaryLine.setText(line);
+
         List<ChangeDetail> all = new ArrayList<ChangeDetail>();
         all.addAll(sd.additions);
         all.addAll(sd.removals);
@@ -607,7 +714,7 @@ public final class JmxCompareDialog extends JDialog {
         all.addAll(sd.skippedCorrelations);
         for (ChangeDetail cd : all) {
             shownDetails.add(cd);
-            detailModel.addRow(new Object[]{cd.kind.label, cd.location, cd.enhancedValue, cd.recordedValue});
+            detailModel.addRow(new Object[]{cd.kind, cd.location, cd.enhancedValue, cd.recordedValue});
         }
         enhancedPreview.setText(formatSampler(sd.enhanced));
         recordedPreview.setText(formatSampler(sd.recorded));
@@ -615,17 +722,28 @@ public final class JmxCompareDialog extends JDialog {
         recordedPreview.setCaretPosition(0);
     }
 
+    private static String formatUrl(SamplerDef s) {
+        if (s == null) return "(Not present)";
+        if (s.rawPath.contains("://")) return s.rawPath;
+        StringBuilder url = new StringBuilder();
+        if (!s.protocol.isEmpty()) url.append(s.protocol).append("://");
+        url.append(s.domain);
+        if (!s.port.isEmpty()) url.append(':').append(s.port);
+        if (!s.rawPath.isEmpty()) {
+            if (!s.rawPath.startsWith("/") && url.length() > 0) url.append('/');
+            url.append(s.rawPath);
+        }
+        return url.length() == 0 ? "/" : url.toString();
+    }
+
     private static String formatSampler(SamplerDef s) {
         if (s == null) return "(Not present in this script)";
         StringBuilder b = new StringBuilder();
+        b.append("URL:          ").append(s.method).append(' ').append(formatUrl(s)).append('\n');
         b.append("Thread Group: ").append(s.threadGroup).append('\n');
         b.append("Transaction:  ").append(s.transaction).append('\n');
         b.append("Sampler Name: ").append(s.name).append('\n');
         if (!s.treePath.isEmpty()) b.append("Tree Path:    ").append(s.treePath).append('\n');
-        b.append("Method:       ").append(s.method).append('\n');
-        b.append("Host:         ").append(s.protocol.isEmpty() ? "" : s.protocol + "://").append(s.domain)
-                .append(s.port.isEmpty() ? "" : ":" + s.port).append('\n');
-        b.append("Path:         ").append(s.rawPath).append('\n');
         if (!s.params.isEmpty()) {
             b.append("\nParameters:\n");
             for (Param p : s.params) {
@@ -672,9 +790,10 @@ public final class JmxCompareDialog extends JDialog {
             }
         } else {
             int[] rows = summaryTable.getSelectedRows();
-            for (int r : rows) {
-                if (r >= 0 && r < shownDiffs.size()) {
-                    SamplerDiff sd = shownDiffs.get(r);
+            for (int vr : rows) {
+                int mr = summaryTable.convertRowIndexToModel(vr);
+                if (mr >= 0 && mr < shownDiffs.size()) {
+                    SamplerDiff sd = shownDiffs.get(mr);
                     if (sd.status == Status.ADDED || (sd.status == Status.MODIFIED && !sd.additions.isEmpty())) {
                         picks.add(sd);
                     }
@@ -685,7 +804,7 @@ public final class JmxCompareDialog extends JDialog {
         if (picks.isEmpty()) {
             Gui.info(this, allAdditions
                     ? "No ADDED or MODIFIED additions found in the current view."
-                    : "Select one or more ADDED (green) or MODIFIED (amber) rows first.");
+                    : "Select one or more ADDED or MODIFIED rows first.");
             return;
         }
 
@@ -782,7 +901,9 @@ public final class JmxCompareDialog extends JDialog {
         }
         StringBuilder b = new StringBuilder();
         b.append("JMX Comparison: ").append(lastResult.enhancedLabel).append(" -> ").append(lastResult.recordedLabel).append('\n');
-        b.append(summaryLabel.getText().trim()).append("\n\n");
+        b.append(dotAdded.getText()).append(" | ").append(dotModified.getText()).append(" | ")
+                .append(dotDuplicate.getText()).append(" | ").append(dotRemoved.getText()).append(" | ")
+                .append(dotMatched.getText()).append("\n\n");
         for (SamplerDiff sd : shownDiffs) {
             b.append("[").append(sd.status.name()).append("] ")
                     .append("[").append(sd.threadGroup()).append(" / ").append(sd.transaction()).append("] ")
@@ -794,68 +915,84 @@ public final class JmxCompareDialog extends JDialog {
     }
 
     // ------------------------------------------------------------- renderers & helpers
-    private final class SummaryRenderer extends DefaultTableCellRenderer {
+    private static final class SummaryRenderer extends DefaultTableCellRenderer {
+        private final PastelBadgeRenderer badge = new PastelBadgeRenderer();
+
         @Override public Component getTableCellRendererComponent(JTable table, Object value,
                 boolean isSelected, boolean hasFocus, int row, int column) {
-            Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-            if (!isSelected && row >= 0 && row < shownDiffs.size()) {
-                Status st = shownDiffs.get(row).status;
-                switch (st) {
-                    case ADDED:
-                        c.setBackground(new Color(230, 244, 234));
-                        c.setForeground(column == 0 ? new Color(19, 115, 51) : Color.BLACK);
-                        break;
-                    case DUPLICATE:
-                        c.setBackground(new Color(243, 232, 253));
-                        c.setForeground(column == 0 ? new Color(118, 39, 187) : Color.BLACK);
-                        break;
-                    case MODIFIED:
-                        c.setBackground(new Color(254, 247, 224));
-                        c.setForeground(column == 0 ? new Color(176, 96, 0) : Color.BLACK);
-                        break;
-                    case REMOVED:
-                        c.setBackground(new Color(252, 232, 230));
-                        c.setForeground(column == 0 ? new Color(197, 34, 31) : Color.BLACK);
-                        break;
-                    case VALUE_CHANGED:
-                        c.setBackground(new Color(232, 240, 254));
-                        c.setForeground(column == 0 ? new Color(25, 103, 210) : Color.BLACK);
-                        break;
-                    default:
-                        c.setBackground(Color.WHITE);
-                        c.setForeground(new Color(95, 99, 104));
-                        break;
-                }
-                if (column == 0) c.setFont(c.getFont().deriveFont(Font.BOLD));
+            if (column == 0 && value instanceof Status) {
+                Status st = (Status) value;
+                return badge.configure(table, st.name(), st.label, isSelected);
             }
+            Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+            if (c instanceof JLabel) ((JLabel) c).setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
             return c;
         }
     }
 
-    private final class DetailRenderer extends DefaultTableCellRenderer {
+    private static final class DetailRenderer extends DefaultTableCellRenderer {
+        private final PastelBadgeRenderer badge = new PastelBadgeRenderer();
+
         @Override public Component getTableCellRendererComponent(JTable table, Object value,
                 boolean isSelected, boolean hasFocus, int row, int column) {
-            Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-            if (!isSelected && row >= 0 && row < shownDetails.size()) {
-                ChangeKind k = shownDetails.get(row).kind;
-                if (k.isAddition()) {
-                    c.setBackground(new Color(230, 244, 234));
-                    c.setForeground(column == 0 ? new Color(19, 115, 51) : Color.BLACK);
-                } else if (k.isRemoval()) {
-                    c.setBackground(new Color(252, 232, 230));
-                    c.setForeground(column == 0 ? new Color(197, 34, 31) : Color.BLACK);
-                } else if (k == ChangeKind.DUPLICATE_API) {
-                    c.setBackground(new Color(243, 232, 253));
-                    c.setForeground(column == 0 ? new Color(118, 39, 187) : Color.BLACK);
-                } else if (k == ChangeKind.MODIFIED_VALUE) {
-                    c.setBackground(new Color(232, 240, 254));
-                    c.setForeground(column == 0 ? new Color(25, 103, 210) : Color.BLACK);
-                } else {
-                    c.setBackground(new Color(245, 245, 245));
-                    c.setForeground(new Color(100, 100, 100));
-                }
+            if (column == 0 && value instanceof ChangeKind) {
+                ChangeKind k = (ChangeKind) value;
+                String key = k.isAddition() ? "ADDED"
+                        : (k.isRemoval() ? "REMOVED"
+                        : (k == ChangeKind.DUPLICATE_API ? "DUPLICATE"
+                        : (k == ChangeKind.MODIFIED_VALUE ? "VALUE_CHANGED" : "MATCHED")));
+                return badge.configure(table, key, k.label, isSelected);
             }
+            Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+            if (c instanceof JLabel) ((JLabel) c).setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
             return c;
+        }
+    }
+
+    private static final class PastelBadgeRenderer extends JPanel {
+        private String label = "";
+        private Color pillBg, pillFg, pillBorder;
+        private Font boldFont;
+
+        PastelBadgeRenderer() { setOpaque(true); }
+
+        Component configure(JTable table, String key, String text, boolean isSelected) {
+            this.label = text == null ? "" : text;
+            Color[] colors = StudioUi.badgeColors(key);
+            this.pillBg = colors[0];
+            this.pillFg = colors[1];
+            this.pillBorder = colors[2];
+            setBackground(isSelected ? table.getSelectionBackground() : table.getBackground());
+            Font base = table.getFont();
+            this.boldFont = base != null ? base.deriveFont(Font.BOLD, Math.max(10.5f, base.getSize2D() - 0.5f)) : getFont();
+            return this;
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setFont(boldFont);
+                FontMetrics fm = g2.getFontMetrics();
+                int pw = Math.min(getWidth() - 12, fm.stringWidth(label) + 16);
+                int ph = Math.min(getHeight() - 6, fm.getHeight() + 4);
+                int px = 6;
+                int py = (getHeight() - ph) / 2;
+
+                RoundRectangle2D.Float rr = new RoundRectangle2D.Float(px, py, pw, ph, ph, ph);
+                g2.setColor(pillBg);
+                g2.fill(rr);
+                g2.setColor(pillBorder);
+                g2.draw(rr);
+
+                g2.setColor(pillFg);
+                int ty = py + (ph - fm.getHeight()) / 2 + fm.getAscent();
+                g2.drawString(label, px + 8, ty);
+            } finally {
+                g2.dispose();
+            }
         }
     }
 
@@ -870,11 +1007,12 @@ public final class JmxCompareDialog extends JDialog {
         a.setEditable(false);
         a.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         a.setLineWrap(false);
+        a.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
         return a;
     }
 
     private static JButton btn(String label, final Runnable r) {
-        JButton b = new JButton(label);
+        JButton b = StudioUi.secondaryButton(label);
         b.addActionListener(new ActionListener() {
             @Override public void actionPerformed(ActionEvent e) { r.run(); }
         });

@@ -136,18 +136,19 @@ public final class VariableInspectorDialog extends JDialog {
     private final JLabel summary = new JLabel(" ");
     private final JLabel editNotice = new JLabel(" ");
 
-    private final JButton addBtn = new JButton("Add");
-    private final JButton copyBtn = new JButton("Copy");
-    private final JButton exportBtn = new JButton("Export");
-    private final JButton editBtn = new JButton("Edit");
-    private final JButton saveBtn = new JButton("Save");
-    private final JButton refreshBtn = new JButton("Refresh");
+    private final JButton addBtn = StudioUi.primaryButton("Add");
+    private final JButton copyBtn = StudioUi.secondaryButton("Copy");
+    private final JButton exportBtn = StudioUi.secondaryButton("Export");
+    private final JButton editBtn = StudioUi.secondaryButton("Edit");
+    private final JButton saveBtn = StudioUi.secondaryButton("Save");
+    private final JButton refreshBtn = StudioUi.secondaryButton("Refresh");
 
     private final SectionTableModel[] models = new SectionTableModel[Section.values().length];
     private final JTable[] tables = new JTable[Section.values().length];
     private boolean editing;
 
     public static void open() {
+        if (GuiPackage.getInstance() == null) return;
         if (instance == null || !instance.isDisplayable()) instance = new VariableInspectorDialog();
         instance.load();
         instance.setVisible(true);
@@ -156,10 +157,11 @@ public final class VariableInspectorDialog extends JDialog {
 
     private VariableInspectorDialog() {
         super(Gui.frame(), "Studio - Variable Inspector", false);
-        setSize(940, 580);
+        setSize(960, 600);
         setLocationRelativeTo(Gui.frame());
 
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, StudioUi.GAP, 4));
+        top.setOpaque(false);
         top.add(new JLabel("Filter:"));
         top.add(filter);
         top.add(onlyUnused);
@@ -171,8 +173,8 @@ public final class VariableInspectorDialog extends JDialog {
             models[i] = new SectionTableModel(sec);
             final JTable tbl = new JTable(models[i]);
             tbl.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-            tbl.setRowHeight(24);
-            tbl.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
+            StudioUi.styleTable(tbl);
+            tbl.setDefaultRenderer(Object.class, StudioUi.paddedCellRenderer());
             tbl.getColumnModel().getColumn(0).setPreferredWidth(160);
             tbl.getColumnModel().getColumn(1).setPreferredWidth(180);
             tbl.getColumnModel().getColumn(2).setPreferredWidth(240);
@@ -190,23 +192,25 @@ public final class VariableInspectorDialog extends JDialog {
                 }
             });
             tables[i] = tbl;
-            tabs.addTab(sec.title, new JScrollPane(tbl));
+            tabs.addTab(sec.title, StudioUi.smoothScroll(tbl));
         }
 
-        JPanel bottom = new JPanel(new BorderLayout());
-        JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        JPanel bottom = new JPanel(new BorderLayout(StudioUi.GAP, 0));
+        bottom.setOpaque(false);
+        JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT, StudioUi.GAP, 2));
+        btns.setOpaque(false);
         btns.add(addBtn);
         btns.add(copyBtn);
         btns.add(exportBtn);
         btns.add(editBtn);
         btns.add(saveBtn);
         btns.add(refreshBtn);
-        editNotice.setForeground(new Color(80, 95, 115));
+        editNotice.setForeground(StudioUi.mutedForeground());
         bottom.add(btns, BorderLayout.WEST);
         bottom.add(editNotice, BorderLayout.EAST);
 
-        JPanel root = new JPanel(new BorderLayout(6, 6));
-        root.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        JPanel root = new JPanel(new BorderLayout(StudioUi.GAP, StudioUi.GAP));
+        root.setBorder(StudioUi.outerBorder());
         root.add(top, BorderLayout.NORTH);
         root.add(tabs, BorderLayout.CENTER);
         root.add(bottom, BorderLayout.SOUTH);
