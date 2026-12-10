@@ -1,37 +1,90 @@
-# Studio JMeter Plugin 1.1 (JMeter 5.6.3)
+# Studio JMeter Plugin 1.1.0 (JMeter 5.6.3)
 
 Build and install:
 
-    mvn clean package -Pinstall -Djmeter.home=C:/apache-jmeter-5.6.3     # copies the jar into lib/ext
-    # or: mvn clean package, copy target/studio-jmeter-plugin-1.1.0.jar to <JMETER_HOME>/lib/ext, restart JMeter
+```bash
+mvn clean package -Pinstall -Djmeter.home=C:/apache-jmeter-5.6.3     # builds and copies the jar into lib/ext
+# or: mvn clean package, copy target/studio-jmeter-plugin-1.1.0.jar to <JMETER_HOME>/lib/ext, restart JMeter
+```
 
-## Right-click menu: Studio
-**Editable fields / bodies**
-* **Beautifier**: Beautify, *Remove Extra Spaces (compact)*, *Validate & Fix...*, Copy Formatted, Language (auto / forced), Syntax Highlight, Word Wrap, Find & Replace, Undo (Ctrl+Z), Redo (Ctrl+Y), *Payload History...*. Works on the selection, or the whole field when nothing is selected.
-* **Validate & Fix**: every syntax problem is listed with line/column, highlighted in the editor and explained. Per issue: *Fix this*, *Skip* (not a real error), *Previous*; or *Fix all*. Auto-fixes: JSON (commas, quotes, brackets, True/False), XML/HTML (unclosed / mismatched tags, `&`, attribute quotes), Groovy/JS (brackets, strings, missing `;` as an optional warning), SQL/GraphQL (brackets, quotes), YAML (tabs, `key:value`), CSV (missing columns).
-* **Payload History**: before every Studio change (beautify, compact, fixes, parameterize, restore) the previous payload is saved on disk (`~/.jmeter-studio/history`). After a test run you can reopen *Payload History...* on the same element and restore an older version - it also works after restarting JMeter.
-* **Variables**: *Insert variable* / *Replace selection with variable* (acts exactly on the text you selected), *Parameterize selection...*, *Create variable...*. Typing `$` or `${` (or Ctrl+Space) opens the variable list.
-* Studio never shows the Variables menu in read-only response viewers.
+---
 
-**Response viewers (View Results Tree text/JSON panes)**
-* **Correlation > Create Extractor from selection**: JSON (JSONPath), Regular Expression, XPath or Boundary extractor on the sampler that produced the response. Expression is generated from your selection, with match count preview, default `<var>_not_found`, Match No. and "Apply to" (body / headers / URL / code). `${var}` is copied to the clipboard. Also *Copy JSONPath* / *Copy XPath*.
+## Top-Level Menu: `Studio`
+* **Variable Inspector...** (`Ctrl+Alt+I`): Clean 6-section variable explorer, editor, and CSV column manager.
+* **Visual Mapper...** (`Ctrl+Alt+M`): Hierarchy viewer, API dependency graph, and live execution map (with *Add > Listener > Studio Execution Mapper*).
+* **Compare JMX...** (`Ctrl+Alt+D`): Transaction-aware JMX comparison, auto-correlate merge, and CSV export.
+* **About Studio plugin**: Version and quick shortcuts overview.
 
-## Parameterization (Variables > Parameterize selection / Create variable)
-Select a value in a request, choose where to store it, edit the name and values, press *Store*:
-| Store in | What happens |
+---
+
+## Right-Click Menu: `Studio`
+
+### Editable Fields / Request Bodies
+* **Beautifier**:
+  * **Beautify** (`selection` or `all` with auto-detected language: JSON, XML/HTML, SQL, GraphQL, Groovy/JS, YAML, CSV)
+  * **Remove Extra Spaces (compact)** (`selection` or `all`)
+  * **Validate & Fix...**: Lists syntax issues with line/column, highlight, and per-issue or bulk auto-fixes
+  * **Word Wrap**: Toggles line wrapping on `JTextArea` editors
+* **Variables** *(shown only in editable fields, never in read-only response viewers)*:
+  * **Replace selection with variable** / **Insert variable at cursor**: Grouped by variable source with value-matching suggestions
+  * **Create variable...**: Opens the Create Variable dialog using the selected text as the value
+  * Typing `$` or `${` (or pressing `Ctrl+Space`) opens variable auto-complete; `Ctrl+Z` / `Ctrl+Y` undoes/redoes Studio edits
+* **Correlation**:
+  * **Find & Create Correlation from selection...**: Searches loaded View Results Tree results (`.jtl` or test run) for the first occurrence of the selected value in response data (or response headers), switches View Results Tree to the **Response data** tab with the match highlighted, and opens the **Create Extractor** dialog.
+
+### Read-Only Response Viewers (View Results Tree)
+* **Beautifier**: **Word Wrap**
+* **Correlation**:
+  * **Create Extractor from selection... (JSON / Regex / XPath / Boundary)**
+* **Variable Inspector...**
+
+---
+
+## Correlation & NeoLoad-Style Search / Replace
+1. **Create Extractor (`Studio - Create Extractor (Correlation)`)**:
+   * **Auto-detected target sampler** (read-only display, no dropdown): Matches the response back to the test-plan sampler by **URL/endpoint, HTTP method, body/payload, and headers** (working across HTTP Samplers, Dummy Samplers, etc., even when sampler names in an enhanced script do not match the loaded `.jtl` log). Prefers enabled samplers and selects the **first occurrence** in test-plan design order when the same API appears multiple times.
+   * Supports **JSON Extractor (JSONPath)**, **Regular Expression Extractor**, **XPath Extractor**, and **Boundary Extractor**.
+   * **Validate Expression**: Tests the expression and prints match count and extracted value(s) in the **Validation Output** box below *Default value:*; changing **Match No.** updates the extracted output in real time.
+   * **Create Extractor and Replace the variable**: Adds the post-processor under the matched sampler, returns to the originating sampler (when started from request body search), and opens the compact floating **Search / Replace** popup.
+2. **Search / Replace Popup**:
+   * Initial buttons: **Replace Manually** | **Replace All** | **Cancel**.
+   * **Replace Manually** steps through each occurrence in the test plan (excluding disabled elements, listeners, extractors, and `RESPONSE_DATA`) with **Replace** | **Skip** | **Replace All**, highlighting each match in JMeter's editor and updating both the `TestElement` property and active GUI.
+
+---
+
+## Create Variable / Parameterization (`Variables > Create variable...`)
+* Automatically generates unique default variable names (`value1`, `value2`, ...) so the selected literal goes into **Value(s)** instead of becoming the variable name, and replaces the selected text with `${name}` on save.
+* Two-way synced **Variable name** and **Expression** columns (`${name}` — no `__P` prefix), both editable directly in the table.
+* Single action button: **Add variable** (closing the dialog cancels).
+* **Storage options**:
+
+| Store in | Behavior |
 |---|---|
-| User Defined Variables | One UDV element at the **top of the Thread Group** that holds the request. More variables update that same element (existing names get the new value). |
-| CSV Data Set Config | `studio_testdata.csv` is written next to the saved script: row 1 = variable names, rows below = values under each variable. A single CSV Data Set element at the top of the Thread Group reads it (`ignoreFirstRow=true`). Existing variable: new values are added below (duplicates skipped) or overwrite its values - your choice in the dialog. |
-| JMeter properties | Written to `bin/user.properties` (existing names updated) and active immediately; use `${__P(name)}`. |
-Name and expression are always identical (`${name}`, or `${__P(name)}` for properties). The selected text is replaced by the expression.
+| **User Defined Variables** | Creates or updates a single `Arguments` element at the top of the current Thread Group. |
+| **CSV Data Set Config** | Discovers enabled CSV configs **on the sampler or above it inside the same Thread Group** (never outside the Thread Group). Uses 1 matching CSV automatically; opens a compact selector dropdown if 2+ match; creates `studio_testdata.csv` at the top of the Thread Group if none exist. Appends new values below matching columns or adds new columns, preserving existing delimiter and `ignoreFirstRow` settings. |
+| **JMeter properties (`user.properties`)** | Saves `name=value` to `bin/user.properties` and activates it immediately in the current JMeter session. |
 
-## Variable Inspector (Studio menu)
-Detects variables from User Defined Variables (including the Test Plan's), CSV Data Set, User Parameters, JSON/Regex/Boundary/XPath/CSS/JMESPath extractors, JDBC result variables, Counters, ForEach, Random Variable, **script `vars.put()`**, and **functions** such as `${__counter(FALSE,id)}`, `${__Random(1,9,num)}`. Tabs: *Variables* (occurrences, where defined: type + pre/post/config, locations, rename / replace everywhere), *Missing variables* (used but never defined - select and create them as UDV/CSV/property in one step; ideal for old/imported scripts), *Correlation hints* (hard-coded tokens/IDs/UUIDs, unused extractor variables), *Possible typos* (`$ {x}`, `${ x }`, `{{x}}`, unclosed `${` with one-click fix).
+---
 
-## Visual Mapper
-Studio > Visual Mapper: hierarchy (click, drag to move, right-click enable/disable), API dependency graph, live execution map (add *Add > Listener > Studio Execution Mapper*).
+## Variable Inspector (`Studio > Variable Inspector...`)
+Clean 6-section table (`Name | Expression | Value | Source | Usage`) with live **Filter** and **Unused only** toggle per section:
+* **All Variables**
+* **CSV Variables** (*Value* displays `Column 1`, `Column 2`, ...)
+* **Correlation Variables** (*Value* displays the extractor's JSONPath / Regex / Boundary / XPath expression)
+* **Parameters** (User Defined Variables, User Parameters, Counters, Generators, Functions, and undefined references)
+* **JMeter Properties** (`${__P(...)}`, `${__property(...)}`, `${__setProperty(...)}`, `props.get/put`)
+* **Script Variables** (view-only: `vars.put(...)` / `vars.putObject(...)` variables from JSR223/BeanShell scripts and Post-Processors)
+
+**Actions**:
+* **Add**: Enabled on `CSV Variables`, `Correlation Variables`, `Parameters`, and `JMeter Properties` (disabled on `All Variables` and `Script Variables`).
+* **Copy**: Copies selected or all expressions in the active section.
+* **Export**: Exports the active section's visible rows to CSV.
+* **Edit / Save**: Two-way editing of **Name** and **Expression** across definitions, `${...}` references (including `FunctionProperty` fields), and `vars.get/put()` scripts; editing CSV **Column N** swaps/reorders `variableNames` alignment on the `CSVDataSet` element (`a,b` -> `b,a`). Disabled on **Script Variables**.
+* **Refresh**: Re-scans the open test plan. Double-clicking any row selects that element in JMeter's tree.
+
+---
 
 ## Notes
-* Beautify for Groovy/JS keeps line breaks (significant in Groovy). *Remove Extra Spaces* only strips whitespace/comments.
-* The View Results Tree "XML" view is a JMeter tree, not text - use its *Text* or *JSON* view (or the raw response) to select values.
-* Test-plan edits made by Studio mark the plan as modified; save the plan to keep them.
+* Beautify for Groovy/JS preserves line breaks (significant in Groovy). *Remove Extra Spaces* strips unnecessary whitespace/comments.
+* In View Results Tree, use the **Text** or **JSON** response view to select values for correlation.
+* Edits made by Studio mark the test plan as modified; save the `.jmx` file to persist them.
