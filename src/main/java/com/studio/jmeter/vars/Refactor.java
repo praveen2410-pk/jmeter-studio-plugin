@@ -35,6 +35,23 @@ public final class Refactor {
         });
     }
 
+    /** Renames a JMeter property across ${__P(old)}, ${__property(old)}, ${__setProperty(old)} and props.get/put/setProperty("old"). */
+    public static int renameProperty(String oldName, String newName) {
+        final String o = oldName, n = newName;
+        final Pattern propRef = Pattern.compile("(\\$\\{\\s*(?:__P|__property|__setProperty)\\(\\s*)" + Pattern.quote(o) + "(?=\\s*[,)])");
+        final String propRepl = "$1" + Matcher.quoteReplacement(n);
+        final Pattern script = Pattern.compile("(props\\.(?:get|put|setProperty|getProperty|remove)\\(\\s*[\"'])" + Pattern.quote(o) + "([\"'])");
+        return PropertyWalker.walkAll(new PropertyWalker.Visitor() {
+            @Override public String visit(JMeterTreeNode node, TestElement el, String top, String path, String value) {
+                if (VariableIndex.isScriptKey(top)) {
+                    String s = script.matcher(value).replaceAll("$1" + Matcher.quoteReplacement(n) + "$2");
+                    return propRef.matcher(s).replaceAll(propRepl);
+                }
+                return propRef.matcher(value).replaceAll(propRepl);
+            }
+        });
+    }
+
     /** Literal find &amp; replace in every string property of the plan. */
     public static int replaceText(final String find, final String replace) {
         if (find.isEmpty()) return 0;

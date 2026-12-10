@@ -4,7 +4,9 @@ import com.studio.jmeter.beautify.FormatException;
 import com.studio.jmeter.beautify.Json;
 import com.studio.jmeter.beautify.XPathBuilder;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -21,22 +23,24 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.JTree;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.JTextComponent;
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.TreePath;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathFactory;
@@ -48,8 +52,9 @@ import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
 /**
- * UI based correlation: select a value in a response and create the matching extractor
- * (JSON, Regular Expression, XPath or Boundary) on the sampler that produced the response.
+ * UI based correlation: select a value in a response (or search from a request body)
+ * and create the matching extractor (JSON, Regular Expression, XPath or Boundary)
+ * on the auto-detected sampler that produced the response.
  */
 final class ExtractorDialog extends JDialog {
     private enum Type {
@@ -64,47 +69,64 @@ final class ExtractorDialog extends JDialog {
 
     private final String text;
     private final int s, e;
-    private final JComboBox<String> sampler = new JComboBox<String>();
+    private final String selectedValue;
+    private final JMeterTreeNode originNode;
+
+    private final JMeterTreeNode targetNode;
+    private final JTextField samplerDisplay = new JTextField(24);
     private final JComboBox<Type> type = new JComboBox<Type>(Type.values());
     private final JTextField var = new JTextField(24), def = new JTextField(24), right = new JTextField(24);
     private final JComboBox<String> expr = new JComboBox<String>();
     private final JComboBox<String> applyTo = new JComboBox<String>();
     private final JSpinner match = new JSpinner(new SpinnerNumberModel(1, -1, 9999, 1));
-    private final JLabel exprLabel = new JLabel(), rightLabel = new JLabel("Right boundary:"), preview = new JLabel(" ");
-    private final List<JMeterTreeNode> nodes = new ArrayList<JMeterTreeNode>();
+    private final JLabel exprLabel = new JLabel(), rightLabel = new JLabel("Right boundary:");
+    private final JTextArea validationLog = new JTextArea(4, 48);
+    private boolean hasValidated;
     private Json.Node jsonNode;
     private String[] xp;
-    private boolean userNamedVar;
 
-    static void open(JTextComponent c, int s, int e) { new ExtractorDialog(c, s, e).setVisible(true); }
+    static void open(JTextComponent c, int s, int e) {
+        SampleResult sr = CorrelationSupport.findSelectedSampleResult(c);
+        new ExtractorDialog(c, c.getText(), s, e, sr, false, null, null).setVisible(true);
+    }
 
-    private ExtractorDialog(JTextComponent c, int s, int e) {
-        super(SwingUtilities.getWindowAncestor(c) instanceof Window ? SwingUtilities.getWindowAncestor(c) : Gui.frame(), "Studio - Create Extractor (Correlation)", ModalityType.APPLICATION_MODAL);
-        this.text = c.getText();
-        this.s = Math.max(0, Math.min(s, text.length()));
-        this.e = Math.max(this.s, Math.min(e, text.length()));
-        try { jsonNode = Json.locate(Json.parse(text), this.s, this.e); } catch (FormatException ex) { jsonNode = null; }
-        if (text.trim().startsWith("<")) xp = XPathBuilder.build(text, this.s);
+    static void openFromBodySearch(JTextComponent origin, JMeterTreeNode originNode, int originS, int originE,
+            String selText, CorrelationSupport.ResponseHit hit) {
+        new ExtractorDialog(origin, hit.responseText, hit.start, hit.end, hit.sampleResult, hit.inHeaders,
+                originNode, selText).setVisible(true);
+    }
+
+    private ExtractorDialog(Component anchor, String responseText, int s, int e, SampleResult sr, boolean inHeaders,
+            JMeterTreeNode originNode, String explicitValue) {
+        super(SwingUtilities.getWindowAncestor(anchor) instanceof Window ? SwingUtilities.getWindowAncestor(anchor) : Gui.frame(),
+                "Studio - Create Extractor (Correlation)", ModalityType.APPLICATION_MODAL);
+        this.text = responseText == null ? "" : responseText;
+        this.s = Math.max(0, Math.min(s, this.text.length()));
+        this.e = Math.max(this.s, Math.min(e, this.text.length()));
+        this.selectedValue = explicitValue != null ? explicitValue : this.text.substring(this.s, this.e);
+        this.originNode = originNode;
+
+        try { jsonNode = Json.locate(Json.parse(this.text), this.s, this.e); } catch (FormatException ex) { jsonNode = null; }
+        if (this.text.trim().startsWith("<")) xp = XPathBuilder.build(this.text, this.s);
         for (String[] a : APPLY) applyTo.addItem(a[0]);
+        if (inHeaders) applyTo.setSelectedItem("Response headers");
 
-        List<JMeterTreeNode> all = Gui.samplers();
-        String guess = guessSamplerName(c);
-        JMeterTreeNode cur = GuiPackage.getInstance().getCurrentNode();
-        int sel = 0;
-        for (int i = 0; i < all.size(); i++) {
-            nodes.add(all.get(i));
-            sampler.addItem(all.get(i).getName());
-            if (guess != null && guess.equals(all.get(i).getName())) sel = i;
-            else if (guess == null && all.get(i) == cur) sel = i;
+        JMeterTreeNode cur = GuiPackage.getInstance() != null ? GuiPackage.getInstance().getCurrentNode() : null;
+        CorrelationSupport.SamplerMatch matched = CorrelationSupport.matchSampler(sr, originNode != null ? originNode : cur);
+        this.targetNode = matched.node;
+
+        samplerDisplay.setText(matched.name);
+        samplerDisplay.setEditable(false);
+        if (!matched.reason.isEmpty()) {
+            samplerDisplay.setToolTipText(matched.reason + (targetNode != null ? "  |  " + Gui.path(targetNode) : ""));
         }
-        if (!nodes.isEmpty()) sampler.setSelectedIndex(sel);
         expr.setEditable(true);
 
         JPanel f = new JPanel(new GridBagLayout());
         GridBagConstraints g = new GridBagConstraints();
         g.insets = new Insets(4, 4, 4, 4); g.anchor = GridBagConstraints.WEST; g.fill = GridBagConstraints.HORIZONTAL;
         int row = 0;
-        row = line(f, g, row, new JLabel("Add extractor to sampler:"), sampler);
+        row = line(f, g, row, new JLabel("Add extractor to sampler:"), samplerDisplay);
         row = line(f, g, row, new JLabel("Extractor type:"), type);
         row = line(f, g, row, new JLabel("Variable name:"), var);
         row = line(f, g, row, exprLabel, expr);
@@ -112,25 +134,51 @@ final class ExtractorDialog extends JDialog {
         row = line(f, g, row, new JLabel("Apply to:"), applyTo);
         row = line(f, g, row, new JLabel("Match No.  (1 = first, 0 = random, -1 = all):"), match);
         row = line(f, g, row, new JLabel("Default value:"), def);
-        g.gridx = 0; g.gridy = row; g.gridwidth = 2; f.add(preview, g);
 
-        JButton ok = new JButton("Create extractor"), cancel = new JButton("Cancel");
+        validationLog.setEditable(false);
+        validationLog.setLineWrap(true);
+        validationLog.setWrapStyleWord(true);
+        validationLog.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        validationLog.setBackground(new Color(248, 248, 248));
+        validationLog.setText("Click 'Validate Expression' to test the expression output.");
+        JScrollPane logScroll = new JScrollPane(validationLog);
+        logScroll.setBorder(BorderFactory.createTitledBorder("Validation Output"));
+        g.gridx = 0; g.gridy = row; g.gridwidth = 2; g.weightx = 1; g.weighty = 1; g.fill = GridBagConstraints.BOTH;
+        f.add(logScroll, g);
+
+        JButton validate = new JButton("Validate Expression");
+        JButton ok = new JButton("Create Extractor and Replace the variable");
+        JButton cancel = new JButton("Cancel");
+        validate.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent ev) { hasValidated = true; updateValidationLog(); }
+        });
         ok.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { create(); } });
         cancel.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { dispose(); } });
         JPanel b = new JPanel();
-        b.add(ok); b.add(cancel);
+        b.add(validate); b.add(ok); b.add(cancel);
+
         JPanel root = new JPanel(new BorderLayout(6, 6));
-        root.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        root.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         root.add(f, BorderLayout.CENTER); root.add(b, BorderLayout.SOUTH);
         setContentPane(root);
-        setMinimumSize(new java.awt.Dimension(640, 420));
+        setMinimumSize(new java.awt.Dimension(660, 480));
         pack();
-        setLocationRelativeTo(c);
+        setLocationRelativeTo(anchor);
 
         type.setSelectedItem(jsonNode != null ? Type.JSON : xp != null ? Type.XPATH : Type.REGEX);
         applyType();
-        type.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { applyType(); } });
-        expr.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { updatePreview(); } });
+        type.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent ev) { applyType(); if (hasValidated) updateValidationLog(); }
+        });
+        expr.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent ev) { if (hasValidated) updateValidationLog(); }
+        });
+        match.addChangeListener(new ChangeListener() {
+            @Override public void stateChanged(ChangeEvent ev) {
+                hasValidated = true;
+                updateValidationLog();
+            }
+        });
         var.getDocument().addDocumentListener(new DocumentListener() {
             public void insertUpdate(DocumentEvent ev) { def.setText(var.getText() + "_not_found"); }
             public void removeUpdate(DocumentEvent ev) { def.setText(var.getText() + "_not_found"); }
@@ -221,7 +269,6 @@ final class ExtractorDialog extends JDialog {
         applyTo.setEnabled(scopeOk);
         var.setText(ident(suggestName));
         def.setText(var.getText() + "_not_found");
-        updatePreview();
         pack();
     }
 
@@ -232,83 +279,101 @@ final class ExtractorDialog extends JDialog {
         return w;
     }
 
-    // --------------------------------------------------------------- preview
-    private void updatePreview() {
+    // -------------------------------------------------------------- validate
+    private void updateValidationLog() {
         Type t = (Type) type.getSelectedItem();
         String x = currentExpr();
+        if (x.isEmpty()) {
+            validationLog.setForeground(new Color(160, 40, 40));
+            validationLog.setText("Expression is empty.");
+            return;
+        }
         try {
-            int n; String first = "";
-            switch (t) {
-                case JSON: {
-                    Class<?> jp = Class.forName("com.jayway.jsonpath.JsonPath");
-                    Class<?> pred = Class.forName("com.jayway.jsonpath.Predicate");
-                    Object empty = Array.newInstance(pred, 0);
-                    Method m = jp.getMethod("read", String.class, String.class, empty.getClass());
-                    Object r = m.invoke(null, text, x, empty);
-                    n = r == null ? 0 : r instanceof Collection ? ((Collection<?>) r).size() : 1;
-                    first = String.valueOf(r instanceof Collection ? (((Collection<?>) r).isEmpty() ? "" : ((Collection<?>) r).iterator().next()) : r);
-                    break;
-                }
-                case XPATH: {
-                    DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
-                    try { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); } catch (Exception ignore) { }
-                    org.w3c.dom.Document d = f.newDocumentBuilder().parse(new InputSource(new StringReader(text)));
-                    NodeList nl = (NodeList) XPathFactory.newInstance().newXPath().evaluate(x, d, XPathConstants.NODESET);
-                    n = nl.getLength();
-                    first = n > 0 ? nl.item(0).getTextContent() : "";
-                    break;
-                }
-                case BOUNDARY: {
-                    String lb = x, rb = right.getText();
-                    n = 0;
-                    int from = 0;
-                    while (!lb.isEmpty() && (from = text.indexOf(lb, from)) >= 0) {
-                        int a = from + lb.length(), z = rb.isEmpty() ? -1 : text.indexOf(rb, a);
-                        if (z < 0) break;
-                        if (n == 0) first = text.substring(a, z);
-                        n++; from = z;
-                    }
-                    break;
-                }
-                default: {
-                    Matcher m = Pattern.compile(x, Pattern.DOTALL).matcher(text);
-                    n = 0;
-                    while (m.find()) { if (n == 0 && m.groupCount() >= 1) first = m.group(1); n++; }
-                }
+            List<String> matches = evaluateMatches(t, x);
+            if (matches.isEmpty()) {
+                validationLog.setForeground(new Color(160, 40, 40));
+                validationLog.setText("Matches found: 0  (no match - check the expression)");
+                return;
             }
-            preview.setText("Matches in this response: " + n + (n > 0 ? "     first value: " + shorten(first) : "     (no match - check the expression)"));
+            int matchNo = ((Number) match.getValue()).intValue();
+            StringBuilder out = new StringBuilder();
+            out.append("Total matches: ").append(matches.size()).append("\n");
+            if (matchNo == 0) {
+                validationLog.setForeground(new Color(20, 110, 40));
+                out.append("Match No. = 0 (random): will pick one of ").append(matches.size()).append(" match(es), e.g. ")
+                   .append(shorten(matches.get(0)));
+            } else if (matchNo == -1) {
+                validationLog.setForeground(new Color(20, 110, 40));
+                out.append("Match No. = -1 (all): ");
+                int show = Math.min(5, matches.size());
+                for (int i = 0; i < show; i++) {
+                    if (i > 0) out.append(" | ");
+                    out.append("#").append(i + 1).append("=").append(shorten(matches.get(i)));
+                }
+                if (matches.size() > show) out.append(" ... (+" + (matches.size() - show) + " more)");
+            } else if (matchNo <= matches.size()) {
+                validationLog.setForeground(new Color(20, 110, 40));
+                out.append("Match #").append(matchNo).append(" value: ").append(matches.get(matchNo - 1));
+            } else {
+                validationLog.setForeground(new Color(180, 90, 0));
+                out.append("Match #").append(matchNo).append(" out of range (only ").append(matches.size())
+                   .append(" match(es) found) -> will use Default: ").append(def.getText());
+            }
+            validationLog.setText(out.toString());
+            validationLog.setCaretPosition(0);
         } catch (Exception ex) {
             Throwable c = ex.getCause() != null ? ex.getCause() : ex;
-            preview.setText("Cannot evaluate: " + shorten(String.valueOf(c.getMessage())));
+            validationLog.setForeground(new Color(160, 40, 40));
+            validationLog.setText("Invalid expression: " + shorten(String.valueOf(c.getMessage())));
         }
     }
 
-    private static String shorten(String s) { return s.length() > 60 ? s.substring(0, 57) + "..." : s; }
-
-    /** Looks for the selected sample in a View Results Tree (any JTree in the window other than the test-plan tree). */
-    private static String guessSamplerName(JTextComponent c) {
-        Window w = SwingUtilities.getWindowAncestor(c);
-        if (w == null) return null;
-        JTree main = GuiPackage.getInstance().getMainFrame().getTree();
-        List<JTree> trees = new ArrayList<JTree>();
-        collect(w, trees);
-        for (JTree t : trees) {
-            if (t == main) continue;
-            TreePath tp = t.getSelectionPath();
-            if (tp == null) continue;
-            Object last = tp.getLastPathComponent();
-            Object uo = last instanceof DefaultMutableTreeNode ? ((DefaultMutableTreeNode) last).getUserObject() : null;
-            if (uo instanceof SampleResult) return ((SampleResult) uo).getSampleLabel();
+    private List<String> evaluateMatches(Type t, String x) throws Exception {
+        List<String> matches = new ArrayList<String>();
+        switch (t) {
+            case JSON: {
+                Class<?> jp = Class.forName("com.jayway.jsonpath.JsonPath");
+                Class<?> pred = Class.forName("com.jayway.jsonpath.Predicate");
+                Object empty = Array.newInstance(pred, 0);
+                Method m = jp.getMethod("read", String.class, String.class, empty.getClass());
+                Object r = m.invoke(null, text, x, empty);
+                if (r instanceof Collection) {
+                    for (Object item : (Collection<?>) r) matches.add(String.valueOf(item));
+                } else if (r != null) {
+                    matches.add(String.valueOf(r));
+                }
+                break;
+            }
+            case XPATH: {
+                DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+                try { f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); } catch (Exception ignore) { }
+                org.w3c.dom.Document d = f.newDocumentBuilder().parse(new InputSource(new StringReader(text)));
+                NodeList nl = (NodeList) XPathFactory.newInstance().newXPath().evaluate(x, d, XPathConstants.NODESET);
+                for (int i = 0; i < nl.getLength(); i++) matches.add(nl.item(i).getTextContent());
+                break;
+            }
+            case BOUNDARY: {
+                String lb = x, rb = right.getText();
+                int from = 0;
+                while (!lb.isEmpty() && (from = text.indexOf(lb, from)) >= 0) {
+                    int a = from + lb.length(), z = rb.isEmpty() ? -1 : text.indexOf(rb, a);
+                    if (z < 0) break;
+                    matches.add(text.substring(a, z));
+                    from = z;
+                }
+                break;
+            }
+            default: {
+                Matcher m = Pattern.compile(x, Pattern.DOTALL).matcher(text);
+                while (m.find()) {
+                    matches.add(m.groupCount() >= 1 ? m.group(1) : m.group(0));
+                }
+            }
         }
-        return null;
+        return matches;
     }
 
-    private static void collect(java.awt.Container c, List<JTree> out) {
-        for (Component ch : c.getComponents()) {
-            if (ch instanceof JTree) out.add((JTree) ch);
-            if (ch instanceof java.awt.Container) collect((java.awt.Container) ch, out);
-        }
-    }
+    private static String shorten(String s) { return s.length() > 80 ? s.substring(0, 77) + "..." : s; }
 
     // ---------------------------------------------------------------- create
     private void create() {
@@ -316,8 +381,7 @@ final class ExtractorDialog extends JDialog {
         Type t = (Type) type.getSelectedItem();
         if (!vn.matches("[A-Za-z_0-9][A-Za-z_0-9.\\-]*")) { Gui.error(this, "Invalid variable name."); return; }
         if (x.isEmpty()) { Gui.error(this, "The expression is empty."); return; }
-        if (nodes.isEmpty()) { Gui.error(this, "The test plan has no samplers to attach the extractor to."); return; }
-        JMeterTreeNode target = nodes.get(sampler.getSelectedIndex());
+        if (targetNode == null) { Gui.error(this, "No sampler found in the test plan to attach the extractor to."); return; }
         String matchNo = String.valueOf(match.getValue()), dv = def.getText();
         String use = APPLY[Math.max(0, applyTo.getSelectedIndex())][1];
         try {
@@ -325,15 +389,15 @@ final class ExtractorDialog extends JDialog {
             switch (t) {
                 case JSON: {
                     String cls = "org.apache.jmeter.extractor.json.jsonpath.JSONPostProcessor";
-                    for (int i = 0; i < target.getChildCount(); i++) {
-                        JMeterTreeNode ch = (JMeterTreeNode) target.getChildAt(i);
+                    for (int i = 0; i < targetNode.getChildCount(); i++) {
+                        JMeterTreeNode ch = (JMeterTreeNode) targetNode.getChildAt(i);
                         TestElement te = ch.getTestElement();
-                        if (te != null && te.getClass().getName().equals(cls)) {   // extend the sampler's existing JSON Extractor
+                        if (te != null && te.getClass().getName().equals(cls)) {
                             te.setProperty("JSONPostProcessor.referenceNames", te.getPropertyAsString("JSONPostProcessor.referenceNames") + ";" + vn);
                             te.setProperty("JSONPostProcessor.jsonPathExprs", te.getPropertyAsString("JSONPostProcessor.jsonPathExprs") + ";" + x);
                             te.setProperty("JSONPostProcessor.match_numbers", te.getPropertyAsString("JSONPostProcessor.match_numbers") + ";" + matchNo);
                             te.setProperty("JSONPostProcessor.defaultValues", te.getPropertyAsString("JSONPostProcessor.defaultValues") + ";" + dv);
-                            finish(vn, target);
+                            finish(vn, targetNode);
                             return;
                         }
                     }
@@ -374,8 +438,8 @@ final class ExtractorDialog extends JDialog {
                     ex.setProperty("RegexExtractor.default", dv);
                     ex.setProperty("RegexExtractor.match_number", matchNo);
             }
-            GuiPackage.getInstance().getTreeModel().addComponent(ex, target);
-            finish(vn, target);
+            GuiPackage.getInstance().getTreeModel().addComponent(ex, targetNode);
+            finish(vn, targetNode);
         } catch (Exception err) {
             Gui.error(this, "Could not create the extractor: " + err);
         }
@@ -383,8 +447,12 @@ final class ExtractorDialog extends JDialog {
 
     private void finish(String vn, JMeterTreeNode target) {
         Gui.copy("${" + vn + "}");
-        Gui.refreshAfterModel();
         dispose();
-        Gui.info(Gui.frame(), "Extractor added under '" + target.getName() + "'.\n${" + vn + "} is on your clipboard - paste it where the value is needed.");
+        // Return to the originating sampler if opened from request body search
+        if (originNode != null) {
+            Gui.selectNow(originNode);
+        }
+        Gui.refreshAfterModel();
+        CorrelationReplaceDialog.open(target, vn, selectedValue);
     }
 }

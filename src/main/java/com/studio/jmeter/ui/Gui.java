@@ -12,6 +12,7 @@ import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 import org.apache.jmeter.exceptions.IllegalUserActionException;
 import org.apache.jmeter.gui.GuiPackage;
+import org.apache.jmeter.gui.JMeterGUIComponent;
 import org.apache.jmeter.gui.tree.JMeterTreeNode;
 import org.apache.jmeter.samplers.Sampler;
 import org.apache.jmeter.testelement.TestElement;
@@ -44,13 +45,17 @@ public final class Gui {
         final GuiPackage gp = GuiPackage.getInstance();
         if (gp == null || n == null) return;
         SwingUtilities.invokeLater(new Runnable() {
-            @Override public void run() {
-                JTree tree = gp.getMainFrame().getTree();
-                TreePath tp = new TreePath(n.getPath());
-                tree.setSelectionPath(tp);
-                tree.scrollPathToVisible(tp);
-            }
+            @Override public void run() { selectNow(n); }
         });
+    }
+
+    public static void selectNow(JMeterTreeNode n) {
+        GuiPackage gp = GuiPackage.getInstance();
+        if (gp == null || n == null || gp.getMainFrame() == null) return;
+        JTree tree = gp.getMainFrame().getTree();
+        TreePath tp = new TreePath(n.getPath());
+        tree.setSelectionPath(tp);
+        tree.scrollPathToVisible(tp);
     }
 
     /** Re-reads the element into the visible editor and marks the plan as modified. */
@@ -58,10 +63,14 @@ public final class Gui {
         GuiPackage gp = GuiPackage.getInstance();
         if (gp == null) return;
         try {
-            gp.updateCurrentGui();
-            if (gp.getCurrentNode() != null && gp.getCurrentGui() != null) gp.getCurrentGui().configure(gp.getCurrentNode().getTestElement());
+            JMeterTreeNode cur = gp.getCurrentNode();
+            if (cur != null && cur.getTestElement() != null) {
+                JMeterGUIComponent gui = gp.getGui(cur.getTestElement());
+                if (gui != null) gui.clearGui();
+                gp.refreshCurrentGui();
+            }
             gp.setDirty(true);
-            gp.getMainFrame().repaint();
+            if (gp.getMainFrame() != null) gp.getMainFrame().repaint();
         } catch (Exception ignore) { }
     }
 

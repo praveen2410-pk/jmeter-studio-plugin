@@ -36,7 +36,7 @@ public final class VariableIndex {
         Source(String l) { label = l; }
     }
 
-    public enum Kind { VALID, SCRIPT_USE, TYPO_SPACE_AFTER_DOLLAR, TYPO_SPACE_INSIDE, TYPO_POSTMAN, TYPO_UNCLOSED }
+    public enum Kind { VALID, SCRIPT_USE, PROP_USE, TYPO_SPACE_AFTER_DOLLAR, TYPO_SPACE_INSIDE, TYPO_POSTMAN, TYPO_UNCLOSED }
 
     public static final class Def {
         public final String name, value, phase;
@@ -53,7 +53,7 @@ public final class VariableIndex {
         Ref(String name, String raw, Kind kind, JMeterTreeNode node, String property) {
             this.name = name; this.raw = raw; this.kind = kind; this.node = node; this.property = property;
         }
-        public boolean isTypo() { return kind != Kind.VALID && kind != Kind.SCRIPT_USE; }
+        public boolean isTypo() { return kind != Kind.VALID && kind != Kind.SCRIPT_USE && kind != Kind.PROP_USE; }
         public String describe() {
             switch (kind) {
                 case TYPO_SPACE_AFTER_DOLLAR: return "Space between $ and { - JMeter will NOT treat this as a variable";
@@ -70,12 +70,13 @@ public final class VariableIndex {
     static final Pattern T_INSIDE = Pattern.compile("\\$\\{\\s+[A-Za-z_][\\w.\\-]*\\s*\\}|\\$\\{[A-Za-z_][\\w.\\-]*\\s+\\}");
     static final Pattern T_POSTMAN = Pattern.compile("(?<!\\$)\\{\\{\\s*[\\w.\\-]+\\s*\\}\\}");
     static final Pattern T_UNCLOSED = Pattern.compile("(?m)\\$\\{[^}\\r\\n]*$");
-    static final Pattern VARS_PUT = Pattern.compile("vars\\.(?:put|putObject)\\(\\s*[\"']([^\"'\\\\]+)[\"']");
+    static final Pattern VARS_PUT = Pattern.compile("vars\\.(?:put|putObject)\\(\\s*[\"']([^\"'\\\\]+)[\"']\\s*,\\s*([^;\\r\\n)]+)");
     static final Pattern VARS_GET = Pattern.compile("vars\\.(?:get|getObject)\\(\\s*[\"']([^\"'\\\\]+)[\"']");
-    static final Pattern PROPS_PUT = Pattern.compile("props\\.(?:put|setProperty)\\(\\s*[\"']([^\"'\\\\]+)[\"']");
+    static final Pattern PROPS_PUT = Pattern.compile("props\\.(?:put|setProperty)\\(\\s*[\"']([^\"'\\\\]+)[\"']\\s*,\\s*([^;\\r\\n)]+)");
+    static final Pattern PROPS_GET = Pattern.compile("props\\.(?:get|getProperty|remove)\\(\\s*[\"']([^\"'\\\\]+)[\"']");
     static final Pattern SUFFIX = Pattern.compile("^(.*?)(?:_g\\d*|_\\d+(?:_g\\d+)?|_matchNr|_ALL)$");
     static final Pattern NAME = Pattern.compile("[A-Za-z_0-9][A-Za-z_0-9.\\-]*");
-    static final Pattern FUNC = Pattern.compile("\\$\\{__(counter|Random|RandomString|time|timeShift|intSum|longSum|javaScript|groovy|split|digest|regexFunction|setProperty)\\(");
+    static final Pattern FUNC = Pattern.compile("\\$\\{__(P|property|counter|Random|RandomString|time|timeShift|intSum|longSum|javaScript|groovy|split|digest|regexFunction|setProperty)\\(");
 
     public final List<Def> defs = new ArrayList<Def>();
     public final List<Ref> refs = new ArrayList<Ref>();
@@ -103,7 +104,16 @@ public final class VariableIndex {
     public Map<String, List<Ref>> refsByName() {
         Map<String, List<Ref>> m = new LinkedHashMap<String, List<Ref>>();
         for (Ref r : refs) {
-            if (r.isTypo()) continue;
+            if (r.isTypo() || r.kind == Kind.PROP_USE) continue;
+            List<Ref> l = m.get(r.name); if (l == null) m.put(r.name, l = new ArrayList<Ref>()); l.add(r);
+        }
+        return m;
+    }
+
+    public Map<String, List<Ref>> propRefsByName() {
+        Map<String, List<Ref>> m = new LinkedHashMap<String, List<Ref>>();
+        for (Ref r : refs) {
+            if (r.kind != Kind.PROP_USE) continue;
             List<Ref> l = m.get(r.name); if (l == null) m.put(r.name, l = new ArrayList<Ref>()); l.add(r);
         }
         return m;
@@ -215,24 +225,60 @@ public final class VariableIndex {
                 String cl = cls.toLowerCase();
                 Source s = cl.contains("json") ? Source.JSON : cl.contains("regex") ? Source.REGEX
                         : cl.contains("boundary") ? Source.BOUNDARY : cl.contains("xpath") ? Source.XPATH : Source.EXTRACTOR;
-                for (String n : v.split("[;,]")) def(n, null, s, node);
+                String[] parts = v.split("[;,]");
+                for (int idx = 0; idx < parts.length; idx++) {
+                    def(parts[idx], extractorExpr(el, s, idx), s, node);
+                }
             } else if (k.equals("variableNames") && cls.endsWith("CSVDataSet")) {
                 String d = el.getPropertyAsString("delimiter", ",");
                 if (d.equals("\\t")) d = "\t";
                 if (d.isEmpty()) d = ",";
-                for (String n : v.split(Pattern.quote(d))) def(n, null, Source.CSV, node);
+                String[] parts = v.split(Pattern.quote(d));
+                for (int idx = 0; idx < parts.length; idx++) {
+                    def(parts[idx], "Column " + (idx + 1), Source.CSV, node);
+                }
             } else if (k.equals("variableNames") || k.equals("resultVariable")) {
                 for (String n : v.split("[;,]")) def(n, null, Source.EXTRACTOR, node);
-            } else if (k.equals("CounterConfig.name")) def(v, null, Source.COUNTER, node);
-            else if (k.equals("ForeachController.returnVal")) def(v, null, Source.FOREACH, node);
+            } else if (k.equals("CounterConfig.name")) def(v, "Start: " + el.getPropertyAsString("CounterConfig.start", "1"), Source.COUNTER, node);
+            else if (k.equals("ForeachController.returnVal")) def(v, "Input: " + el.getPropertyAsString("ForeachController.inputVal", ""), Source.FOREACH, node);
             else if (k.equals("variableName")) def(v, null, Source.GENERATOR, node);
             else if (isScriptKey(k)) {
                 Matcher m = VARS_PUT.matcher(v);
-                while (m.find()) def(m.group(1), null, Source.JSR223, node);
+                while (m.find()) def(m.group(1), cleanSnippet(m.group(2)), Source.JSR223, node);
                 m = PROPS_PUT.matcher(v);
-                while (m.find()) def(m.group(1), null, Source.PROPERTY, node);
+                while (m.find()) def(m.group(1), cleanSnippet(m.group(2)), Source.PROPERTY, node);
             }
         }
+    }
+
+    private static String extractorExpr(TestElement el, Source s, int idx) {
+        switch (s) {
+            case JSON: {
+                String all = el.getPropertyAsString("JSONPostProcessor.jsonPathExprs");
+                String[] parts = all.split(";");
+                return idx < parts.length ? parts[idx].trim() : all;
+            }
+            case REGEX: return el.getPropertyAsString("RegexExtractor.regex");
+            case BOUNDARY: {
+                String l = el.getPropertyAsString("BoundaryExtractor.lboundary");
+                String r = el.getPropertyAsString("BoundaryExtractor.rboundary");
+                return l + " ... " + r;
+            }
+            case XPATH: return el.getPropertyAsString("XPathExtractor.xpathQuery");
+            default: {
+                String xp2 = el.getPropertyAsString("XPath2Extractor.xpathQuery");
+                if (!xp2.isEmpty()) return xp2;
+                String css = el.getPropertyAsString("HtmlExtractor.expr");
+                if (!css.isEmpty()) return css;
+                return el.getPropertyAsString("query");
+            }
+        }
+    }
+
+    private static String cleanSnippet(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim();
+        return s.length() > 60 ? s.substring(0, 57) + "..." : s;
     }
 
     static boolean isScriptKey(String k) {
@@ -246,7 +292,9 @@ public final class VariableIndex {
                 if (isScriptKey(top)) {
                     Matcher m = VARS_GET.matcher(value);
                     while (m.find()) refs.add(new Ref(m.group(1), m.group(), Kind.SCRIPT_USE, n, path));
-                    return null;
+                    m = PROPS_GET.matcher(value);
+                    while (m.find()) refs.add(new Ref(m.group(1), m.group(), Kind.PROP_USE, n, path));
+                    // Also scan ${...} and ${__P(...)} inside scripts
                 }
                 Matcher m = VALID.matcher(value);
                 while (m.find()) refs.add(new Ref(m.group(1), m.group(), Kind.VALID, n, path));
@@ -254,7 +302,7 @@ public final class VariableIndex {
                 typo(T_INSIDE, Kind.TYPO_SPACE_INSIDE, value, n, path);
                 typo(T_POSTMAN, Kind.TYPO_POSTMAN, value, n, path);
                 typo(T_UNCLOSED, Kind.TYPO_UNCLOSED, value, n, path);
-                functionVars(value, n);
+                functionVars(value, n, path);
                 return null;
             }
         });
@@ -265,8 +313,8 @@ public final class VariableIndex {
         while (m.find()) refs.add(new Ref("", m.group(), k, n, path));
     }
 
-    /** Variables created by functions such as ${__counter(FALSE,id)} or ${__Random(1,9,num)}. */
-    private void functionVars(String value, JMeterTreeNode n) {
+    /** Variables and properties created/read by functions such as ${__P(prop)}, ${__counter(FALSE,id)}, ${__Random(1,9,num)}. */
+    private void functionVars(String value, JMeterTreeNode n, String path) {
         Matcher m = FUNC.matcher(value);
         while (m.find()) {
             int i = m.end(), depth = 1;
@@ -281,11 +329,23 @@ public final class VariableIndex {
             }
             args.add(cur.toString().trim());
             String fn = m.group(1);
+            if ((fn.equals("P") || fn.equals("property")) && !args.isEmpty()) {
+                String pname = args.get(0);
+                if (NAME.matcher(pname).matches()) {
+                    refs.add(new Ref(pname, "${__" + fn + "(" + pname + ")}", Kind.PROP_USE, n, path));
+                    if (fn.equals("property") && args.size() >= 2 && NAME.matcher(args.get(1)).matches()) {
+                        def(args.get(1), args.size() >= 3 ? args.get(2) : null, Source.FUNCTION, n);
+                    }
+                }
+                continue;
+            }
             int idx = fn.equals("counter") || fn.equals("time") || fn.equals("javaScript") || fn.equals("groovy") || fn.equals("split") ? 1
                     : fn.equals("Random") || fn.equals("RandomString") ? 2 : fn.equals("timeShift") || fn.equals("digest") ? 3
                     : fn.equals("regexFunction") ? 5 : fn.equals("setProperty") ? 0 : args.size() >= 3 ? args.size() - 1 : -1;
-            if (idx >= 0 && idx < args.size() && NAME.matcher(args.get(idx)).matches())
-                def(args.get(idx), null, fn.equals("setProperty") ? Source.PROPERTY : Source.FUNCTION, n);
+            if (idx >= 0 && idx < args.size() && NAME.matcher(args.get(idx)).matches()) {
+                String val = fn.equals("setProperty") && args.size() >= 2 ? args.get(1) : null;
+                def(args.get(idx), val, fn.equals("setProperty") ? Source.PROPERTY : Source.FUNCTION, n);
+            }
         }
     }
 }

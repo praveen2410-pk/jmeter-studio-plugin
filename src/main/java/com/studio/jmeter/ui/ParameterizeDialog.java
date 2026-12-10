@@ -1,8 +1,8 @@
 package com.studio.jmeter.ui;
 
-import com.studio.jmeter.beautify.Json;
 import com.studio.jmeter.ui.VariableStore.Store;
 import com.studio.jmeter.ui.VariableStore.Var;
+import com.studio.jmeter.vars.VariableIndex;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
@@ -14,8 +14,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -33,132 +33,142 @@ import javax.swing.event.ListSelectionListener;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.JTextComponent;
+import org.apache.jmeter.gui.GuiPackage;
 import org.apache.jmeter.gui.tree.JMeterTreeNode;
 
 /**
- * Parameterization: turn a selected value (or a name you type) into a variable, store it where it belongs
- * (User Defined Variables / CSV Data Set / JMeter properties) and replace the selected text with the expression.
- * Name and expression are always in sync; values are entered per variable.
+ * Create / parameterize variables (User Defined Variables, CSV Data Set, JMeter properties).
+ * Generates unique default names (value1, value2, ...) so selected literals stay as values.
  */
 final class ParameterizeDialog extends JDialog {
-    private static final String[] SCOPE = {
-        "One fixed value shared by all threads. Stored in a User Defined Variables element at the top of the Thread Group (updated, not duplicated).",
-        "Test data: each thread takes the next value per iteration. A CSV file is kept next to the script (row 1 = variable names, rows below = values) and one CSV Data Set Config reads it.",
-        "A global setting for the whole JVM, saved in bin/user.properties. Used as ${__P(name)}."};
 
     private final List<String[]> rows = new ArrayList<String[]>();   // {name, values (one per line)}
     private final JComboBox<Store> store = new JComboBox<Store>(Store.values());
-    private final JLabel scope = new JLabel(" "), target = new JLabel(" "), valuesLabel = new JLabel(" ");
-    private final JComboBox<String> csvMode = new JComboBox<String>(new String[]{
-        "If the variable already exists: add the new values below the existing ones", "If the variable already exists: overwrite its values"});
-    private final JCheckBox replace = new JCheckBox("Replace the selected text with the expression", true);
+    private final JLabel valuesLabel = new JLabel(" ");
     private final JTextArea values = new JTextArea(6, 30);
     private final JTextComponent source;
     private final int s, e;
     private final JMeterTreeNode anchor;
+    private final JMeterTreeNode fromNode;
     private boolean syncing;
 
     private final AbstractTableModel model = new AbstractTableModel() {
         public int getRowCount() { return rows.size(); }
         public int getColumnCount() { return 3; }
-        @Override public String getColumnName(int c) { return c == 0 ? "Variable name" : c == 1 ? "Expression (automatic)" : "Value(s)"; }
-        @Override public boolean isCellEditable(int r, int c) { return c == 0; }
+        @Override public String getColumnName(int c) { return c == 0 ? "Variable name" : c == 1 ? "Expression" : "Value(s)"; }
+        @Override public boolean isCellEditable(int r, int c) { return c == 0 || c == 1; }
         public Object getValueAt(int r, int c) {
             String[] row = rows.get(r);
             if (c == 0) return row[0];
-            if (c == 1) return VariableStore.expression((Store) store.getSelectedItem(), row[0]);
+            if (c == 1) return "${" + row[0] + "}";
             List<String> v = lines(row[1]);
             if (v.isEmpty()) return "";
             return v.size() > 1 && store.getSelectedItem() == Store.CSV ? v.get(0) + "   (+" + (v.size() - 1) + " more)" : v.get(0);
         }
-        @Override public void setValueAt(Object v, int r, int c) { if (c == 0) { rows.get(r)[0] = String.valueOf(v).trim(); fireTableRowsUpdated(r, r); } }
+        @Override public void setValueAt(Object v, int r, int c) {
+            String clean = stripExpressionSyntax(v == null ? "" : v.toString());
+            if ((c == 0 || c == 1) && !clean.isEmpty()) {
+                rows.get(r)[0] = clean;
+                fireTableRowsUpdated(r, r);
+            }
+        }
     };
     private final JTable table = new JTable(model);
 
-    /** Opens from an editor: the selection becomes the value; the name is guessed (JSON key, or the selected word). */
+    static String stripExpressionSyntax(String raw) {
+        String s = raw == null ? "" : raw.trim();
+        if (s.startsWith("${") && s.endsWith("}") && s.length() > 3) {
+            s = s.substring(2, s.length() - 1).trim();
+        }
+        return s;
+    }
+
+    /** Opens from an editor: the selection becomes the value; name defaults to unique value1, value2, ... */
     static void openFor(JTextComponent c, int s, int e, String selText) {
         List<String> names = new ArrayList<String>();
-        names.add(e > s ? guessName(c.getText(), s, e, selText) : "");
-        new ParameterizeDialog(names, selText, c, s, e, null).setVisible(true);
+        names.add(nextUniqueName(existingPlanNames()));
+        new ParameterizeDialog(names, selText, c, s, e, null, Store.USER_DEFINED).setVisible(true);
     }
 
-    /** Opens with a fixed list of names (e.g. undefined variables found by the inspector). */
+    /** Opens from Variable Inspector for a specific Store section. */
+    static void openForStore(Store initialStore) {
+        List<String> names = new ArrayList<String>();
+        names.add(nextUniqueName(existingPlanNames()));
+        new ParameterizeDialog(names, "", null, 0, 0, null, initialStore).setVisible(true);
+    }
+
+    /** Opens with a fixed list of names (e.g. undefined variables). */
     static void openForNames(List<String> names, JMeterTreeNode anchorNode) {
-        new ParameterizeDialog(names, "", null, 0, 0, anchorNode).setVisible(true);
+        new ParameterizeDialog(names, "", null, 0, 0, anchorNode, Store.USER_DEFINED).setVisible(true);
     }
 
-    static String guessName(String text, int s, int e, String sel) {
+    private static Set<String> existingPlanNames() {
+        Set<String> used = new HashSet<String>();
         try {
-            Json.Node n = Json.locate(Json.parse(text), s, e);
-            if (n != null && n.key != null && !n.key.contains("${")) return sanitize(n.key);
+            VariableIndex ix = VariableIndex.scan();
+            for (String n : ix.variableNames()) used.add(n.toLowerCase());
+            for (VariableIndex.Def d : ix.defs) used.add(d.name.toLowerCase());
         } catch (Exception ignore) { }
-        String w = sel.trim();
-        return w.length() > 0 && w.length() <= 40 ? sanitize(w) : "variable";
+        return used;
     }
 
-    private static String sanitize(String s) {
-        String r = s.trim().replaceAll("\\s+", "_").replaceAll("[^A-Za-z0-9_.\\-]", "_");
-        return r.isEmpty() ? "variable" : r;
+    static String nextUniqueName(Set<String> usedLower) {
+        int i = 1;
+        while (usedLower.contains("value" + i)) i++;
+        return "value" + i;
     }
 
     private static List<String> lines(String v) {
         List<String> out = new ArrayList<String>();
+        if (v == null) return out;
         for (String l : v.split("\\r?\\n")) if (!l.isEmpty()) out.add(l);
         return out;
     }
 
-    private ParameterizeDialog(List<String> names, String initialValue, JTextComponent src, int s, int e, JMeterTreeNode anchorNode) {
-        super(src != null ? SwingUtilities.getWindowAncestor(src) : Gui.frame(), "Studio - Parameterize / Create Variable", ModalityType.APPLICATION_MODAL);
+    private ParameterizeDialog(List<String> names, String initialValue, JTextComponent src, int s, int e,
+            JMeterTreeNode anchorNode, Store initialStore) {
+        super(src != null ? SwingUtilities.getWindowAncestor(src) : Gui.frame(), "Studio - Create Variable", ModalityType.APPLICATION_MODAL);
         this.source = src; this.s = s; this.e = e;
-        this.anchor = VariableStore.anchor(anchorNode);
+        GuiPackage gp = GuiPackage.getInstance();
+        this.fromNode = anchorNode != null ? anchorNode : (src != null && gp != null ? gp.getCurrentNode() : null);
+        this.anchor = VariableStore.anchor(this.fromNode);
         for (String n : names) rows.add(new String[]{n, rows.isEmpty() ? initialValue : ""});
-        if (rows.isEmpty()) rows.add(new String[]{"", ""});
-        replace.setEnabled(src != null && e > s);
-        replace.setSelected(src != null && e > s);
+        if (rows.isEmpty()) rows.add(new String[]{nextUniqueName(existingPlanNames()), ""});
+        if (initialStore != null) store.setSelectedItem(initialStore);
 
         JPanel top = new JPanel(new GridBagLayout());
         GridBagConstraints g = new GridBagConstraints();
-        g.insets = new Insets(3, 3, 3, 3); g.anchor = GridBagConstraints.WEST; g.fill = GridBagConstraints.HORIZONTAL; g.weightx = 1;
-        g.gridx = 0; g.gridy = 0; top.add(new JLabel("Store in:"), g);
-        g.gridx = 1; top.add(store, g);
-        g.gridx = 0; g.gridy = 1; g.gridwidth = 2; top.add(scope, g);
-        g.gridy = 2; top.add(target, g);
+        g.insets = new Insets(4, 4, 4, 4); g.anchor = GridBagConstraints.WEST; g.fill = GridBagConstraints.HORIZONTAL;
+        g.gridx = 0; g.gridy = 0; g.weightx = 0; top.add(new JLabel("Store in:"), g);
+        g.gridx = 1; g.weightx = 1; top.add(store, g);
 
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        table.setRowHeight(24);
+        table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
         table.getColumnModel().getColumn(1).setPreferredWidth(200);
         values.setLineWrap(false);
-        JPanel mid = new JPanel(new BorderLayout(4, 4));
+
+        JPanel mid = new JPanel(new BorderLayout(6, 6));
         mid.add(new JScrollPane(table), BorderLayout.CENTER);
         JPanel vp = new JPanel(new BorderLayout(4, 4));
         vp.add(valuesLabel, BorderLayout.NORTH);
         vp.add(new JScrollPane(values), BorderLayout.CENTER);
-        JPanel bottomOpts = new JPanel(new BorderLayout());
-        bottomOpts.add(csvMode, BorderLayout.NORTH);
-        bottomOpts.add(replace, BorderLayout.SOUTH);
-        vp.add(bottomOpts, BorderLayout.SOUTH);
         mid.add(vp, BorderLayout.SOUTH);
 
-        JButton ok = new JButton("Store"), add = new JButton("Add variable"), remove = new JButton("Remove"), cancel = new JButton("Cancel");
-        JPanel btn = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        btn.add(ok); btn.add(add); btn.add(remove); btn.add(cancel);
+        JButton addVar = new JButton("Add variable");
+        JPanel btn = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 4));
+        btn.add(addVar);
 
         JPanel root = new JPanel(new BorderLayout(8, 8));
-        root.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        root.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         root.add(top, BorderLayout.NORTH); root.add(mid, BorderLayout.CENTER); root.add(btn, BorderLayout.SOUTH);
         setContentPane(root);
-        setSize(720, 560);
+        setSize(680, 410);
         setLocationRelativeTo(src != null ? src : Gui.frame());
 
         store.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { storeChanged(); } });
-        add.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { rows.add(new String[]{"", ""}); model.fireTableDataChanged(); table.setRowSelectionInterval(rows.size() - 1, rows.size() - 1); } });
-        remove.addActionListener(new ActionListener() {
-            public void actionPerformed(ActionEvent ev) {
-                int r = table.getSelectedRow();
-                if (r >= 0 && rows.size() > 1) { rows.remove(r); model.fireTableDataChanged(); table.setRowSelectionInterval(Math.max(0, r - 1), Math.max(0, r - 1)); }
-            }
-        });
-        ok.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { doStore(); } });
-        cancel.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { dispose(); } });
+        addVar.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { doStore(); } });
+
         table.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
             public void valueChanged(ListSelectionEvent ev) {
                 int r = table.getSelectedRow();
@@ -185,11 +195,9 @@ final class ParameterizeDialog extends JDialog {
 
     private void storeChanged() {
         Store st = (Store) store.getSelectedItem();
-        scope.setText("<html><body style='width:620px'>" + SCOPE[st.ordinal()] + "</body></html>");
-        target.setText(st == Store.PROPERTIES ? "Saved to: JMeter bin/user.properties" : "Stored in: " + VariableStore.describe(anchor) + " (element added at the top)");
-        valuesLabel.setText(st == Store.CSV ? "Values for the selected variable - one per line (each line = one row in the CSV file):"
-                : "Value for the selected variable:");
-        csvMode.setEnabled(st == Store.CSV);
+        valuesLabel.setText(st == Store.CSV
+                ? "Values (one per line):"
+                : "Value:");
         model.fireTableDataChanged();
         if (!rows.isEmpty() && table.getRowCount() > 0 && table.getSelectedRow() < 0) table.setRowSelectionInterval(0, 0);
     }
@@ -209,11 +217,13 @@ final class ParameterizeDialog extends JDialog {
             if (v.values.isEmpty()) noValues = true;
             vars.add(v);
         }
-        if (noValues && st == Store.CSV && JOptionPane.showConfirmDialog(this, "Some variables have no values. The CSV file will only get their column headers, and JMeter stops a thread when the file has no data rows.\n\nContinue?", "Studio", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+        if (noValues && st == Store.CSV && JOptionPane.showConfirmDialog(this, "No values entered for CSV column. Continue?", "Studio", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
         try {
-            String msg = VariableStore.store(st, vars, csvMode.getSelectedIndex() == 1, anchor);
-            if (replace.isSelected() && source != null && source.isEditable() && e > s) {
-                String expr = VariableStore.expression(st, vars.get(0).name);
+            // CSV automatically appends values below matching variable column, or creates a new column if new
+            String msg = VariableStore.store(st, vars, false, anchor, fromNode);
+            if (msg == null) return; // user cancelled CSV selection popup
+            if (source != null && source.isEditable() && e > s) {
+                String expr = "${" + vars.get(0).name + "}";
                 int from = s, to = e;
                 try { if (e > source.getDocument().getLength() || source.getText(s, e - s).trim().isEmpty()) { from = source.getSelectionStart(); to = source.getSelectionEnd(); } }
                 catch (BadLocationException ex) { from = source.getSelectionStart(); to = source.getSelectionEnd(); }

@@ -19,14 +19,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeSet;
 import javax.swing.Action;
-import javax.swing.ButtonGroup;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPasswordField;
 import javax.swing.JPopupMenu;
-import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
@@ -38,7 +36,6 @@ import javax.swing.text.BadLocationException;
 import javax.swing.text.DefaultEditorKit;
 import javax.swing.text.Document;
 import javax.swing.text.JTextComponent;
-import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 
 /**
  * Adds the "Studio" submenu to the right-click menu of every JMeter text editor and hooks keyboard shortcuts
@@ -176,38 +173,12 @@ public final class TextComponentDecorator implements AWTEventListener {
             compact.setToolTipText("Removes indentation, line breaks and unnecessary spaces. The content itself is not changed.");
             item(b, "Validate & Fix...", true, new Runnable() { public void run() { validate(c, s, e, sel); } });
         }
-        item(b, "Copy Formatted", true, new Runnable() { public void run() { transform(c, Mode.COPY, s, e, sel); } });
-        b.addSeparator();
-        if (editable) {
-            JMenu lang = new JMenu("Language   [" + (forced == null ? "auto: " + detected.label : forced.label) + "]");
-            ButtonGroup g = new ButtonGroup();
-            JRadioButtonMenuItem auto = new JRadioButtonMenuItem("Auto Detect", forced == null);
-            auto.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { c.putClientProperty(LANG, null); } });
-            g.add(auto);
-            lang.add(auto);
-            lang.addSeparator();
-            for (final Language l : Language.values()) {
-                JRadioButtonMenuItem r = new JRadioButtonMenuItem(l.label, l == forced);
-                r.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent ev) { c.putClientProperty(LANG, l); setSyntax(c, l); } });
-                g.add(r);
-                lang.add(r);
-            }
-            b.add(lang);
-            item(b, "Syntax Highlight (" + active.label + ")", c instanceof RSyntaxTextArea, new Runnable() { public void run() { setSyntax(c, active); } });
-        }
         JCheckBoxMenuItem wrap = new JCheckBoxMenuItem("Word Wrap", c instanceof JTextArea && ((JTextArea) c).getLineWrap());
         wrap.setEnabled(c instanceof JTextArea);
         wrap.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent ev) { JTextArea ta = (JTextArea) c; ta.setLineWrap(!ta.getLineWrap()); ta.setWrapStyleWord(true); }
         });
         b.add(wrap);
-        item(b, "Find & Replace...", true, new Runnable() { public void run() { FindReplaceDialog.open(c); } });
-        if (editable) {
-            b.addSeparator();
-            item(b, "Undo   Ctrl+Z", !stack(c, UNDO).isEmpty(), new Runnable() { public void run() { undoRedo(c, true); } });
-            item(b, "Redo   Ctrl+Y", !stack(c, REDO).isEmpty(), new Runnable() { public void run() { undoRedo(c, false); } });
-            item(b, "Payload History...", true, new Runnable() { public void run() { HistoryDialog.open(c); } });
-        }
 
         // ---- Variables (only where the user can type: never in read-only response viewers)
         if (editable) {
@@ -237,43 +208,31 @@ public final class TextComponentDecorator implements AWTEventListener {
                 ins.add(sm);
             }
             v.add(ins);
-            item(v, "Parameterize selection...", sel, new Runnable() { public void run() { ParameterizeDialog.openFor(c, s, e, selText); } });
-            item(v, "Create variable...", true, new Runnable() { public void run() { ParameterizeDialog.openFor(c, caret, caret, ""); } });
-        } else {
-            // ---- Correlation (response viewers)
-            String all = c.getText(), tr = all.trim();
+            item(v, "Create variable...", true, new Runnable() {
+                public void run() {
+                    if (sel) ParameterizeDialog.openFor(c, s, e, selText);
+                    else ParameterizeDialog.openFor(c, caret, caret, "");
+                }
+            });
+
+            // ---- Correlation (request body / editable fields)
             JMenu cm = new JMenu("Correlation");
             m.add(cm);
-            final boolean json = isJson(all), xml = tr.startsWith("<");
+            item(cm, sel ? "Find & Create Correlation from selection..." : "Find & Create Correlation...  (select a value first)", sel,
+                    new Runnable() { public void run() { CorrelationSupport.findAndCreateCorrelation(c, s, e, selText); } });
+        } else {
+            // ---- Correlation (response viewers)
+            JMenu cm = new JMenu("Correlation");
+            m.add(cm);
             item(cm, sel ? "Create Extractor from selection...  (JSON / Regex / XPath / Boundary)" : "Create Extractor...  (select a value first)", sel,
                     new Runnable() { public void run() { ExtractorDialog.open(c, s, e); } });
-            if (json) {
-                try {
-                    final String path = Json.locate(Json.parse(all), s, e).path;
-                    item(cm, "Copy JSONPath   " + path, true, new Runnable() { public void run() { Gui.copy(path); Toast.show(c, "Copied " + path); } });
-                } catch (FormatException ignore) { }
-            }
-            if (xml && sel) {
-                final String[] xp = com.studio.jmeter.beautify.XPathBuilder.build(all, s);
-                if (xp != null) item(cm, "Copy XPath   " + xp[0], true, new Runnable() { public void run() { Gui.copy(xp[0]); Toast.show(c, "Copied " + xp[0]); } });
-            }
         }
 
         m.addSeparator();
         item(m, "Variable Inspector...", true, new Runnable() { public void run() { VariableInspectorDialog.open(); } });
-        item(m, "Visual Mapper...", true, new Runnable() { public void run() { com.studio.jmeter.mapper.VisualMapperFrame.open(); } });
-    }
-
-    private static boolean isJson(String t) {
-        String tr = t.trim();
-        if (!(tr.startsWith("{") || tr.startsWith("["))) return false;
-        try { Json.parse(t); return true; } catch (FormatException ex) { return false; }
     }
 
     // ------------------------------------------------------------- operations
-    private static void setSyntax(JTextComponent c, Language l) {
-        if (c instanceof RSyntaxTextArea) ((RSyntaxTextArea) c).setSyntaxEditingStyle(l.syntax);
-    }
 
     /** Replaces exactly the captured selection (or inserts at the captured caret) with ${name}. */
     private static void insertVariable(JTextComponent c, int s, int e, String selText, int caret, String name) {

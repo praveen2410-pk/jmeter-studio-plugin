@@ -37,8 +37,6 @@ public class StudioMenu implements MenuCreator {
         javax.swing.SwingUtilities.invokeLater(new Runnable() { public void run() { TextComponentDecorator.install(); } });
         JMenu m = new JMenu("Studio");
         int mask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask() | KeyEvent.ALT_DOWN_MASK;
-        add(m, "Beautify focused editor", KeyStroke.getKeyStroke(KeyEvent.VK_B, mask), new Runnable() { public void run() { TextComponentDecorator.beautifyFocused(); } });
-        m.addSeparator();
         add(m, "Variable Inspector...", KeyStroke.getKeyStroke(KeyEvent.VK_I, mask), new Runnable() { public void run() { VariableInspectorDialog.open(); } });
         add(m, "Visual Mapper...", KeyStroke.getKeyStroke(KeyEvent.VK_M, mask), new Runnable() { public void run() { VisualMapperFrame.open(); } });
         add(m, "Compare JMX...", KeyStroke.getKeyStroke(KeyEvent.VK_D, mask), new Runnable() { public void run() { JmxCompareDialog.open(); } });

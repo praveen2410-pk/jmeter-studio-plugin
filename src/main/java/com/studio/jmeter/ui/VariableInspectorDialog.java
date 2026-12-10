@@ -4,8 +4,13 @@ import com.studio.jmeter.vars.Refactor;
 import com.studio.jmeter.vars.VariableIndex;
 import com.studio.jmeter.vars.VariableIndex.Def;
 import com.studio.jmeter.vars.VariableIndex.Ref;
+import com.studio.jmeter.vars.VariableIndex.Source;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseAdapter;
@@ -14,55 +19,133 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
-import javax.swing.JList;
 import javax.swing.JTextField;
-import javax.swing.DefaultListModel;
-import com.studio.jmeter.mapper.DependencyModel;
 import javax.swing.ListSelectionModel;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.event.ListSelectionEvent;
-import javax.swing.event.ListSelectionListener;
-import javax.swing.table.DefaultTableModel;
+import javax.swing.table.AbstractTableModel;
+import org.apache.jmeter.config.Argument;
+import org.apache.jmeter.config.Arguments;
+import org.apache.jmeter.gui.GuiPackage;
 import org.apache.jmeter.gui.tree.JMeterTreeNode;
+import org.apache.jmeter.testelement.TestElement;
+import org.apache.jmeter.testelement.TestPlan;
+import org.apache.jmeter.testelement.property.JMeterProperty;
+import org.apache.jmeter.testelement.property.PropertyIterator;
 
-/** JMX Variable Inspector: occurrences, locations, rename / replace everywhere, undefined / unused / typo detection. */
+/**
+ * Clean section-based JMX Variable Inspector:
+ * All Variables, CSV Variables, Correlation Variables, Parameters, JMeter Properties, and Script Variables (view-only).
+ */
 public final class VariableInspectorDialog extends JDialog {
     private static VariableInspectorDialog instance;
 
-    private final DefaultTableModel varModel = ro(new String[]{"Variable", "Occurrences", "Defined by", "Status"});
-    private final DefaultTableModel locModel = ro(new String[]{"Location", "Property", "Kind"});
-    private final DefaultTableModel typoModel = ro(new String[]{"Location", "Property", "Problem", "Text found"});
-    private final DefaultTableModel missModel = ro(new String[]{"Variable", "Used", "First used in", "Looks like"});
-    private final JTable varTable = new JTable(varModel), locTable = new JTable(locModel), typoTable = new JTable(typoModel), missTable = new JTable(missModel);
-    private final DefaultListModel<DependencyModel.Suggestion> hintModel = new DefaultListModel<DependencyModel.Suggestion>();
-    private final JList<DependencyModel.Suggestion> hintList = new JList<DependencyModel.Suggestion>(hintModel);
-    private List<String> missNames = new ArrayList<String>();
-    private List<JMeterTreeNode> missNodes = new ArrayList<JMeterTreeNode>();
-    private final JTextField filter = new JTextField(18);
-    private final JCheckBox onlyUndefined = new JCheckBox("Only undefined"), onlyUnused = new JCheckBox("Only unused");
+    enum Section {
+        ALL("All Variables"),
+        CSV("CSV Variables"),
+        CORRELATION("Correlation Variables"),
+        PARAMETERS("Parameters"),
+        PROPERTIES("JMeter Properties"),
+        SCRIPTS("Script Variables");
+
+        final String title;
+        Section(String title) { this.title = title; }
+    }
+
+    static final class VarRow {
+        final Section primarySection;
+        final Source source;
+        final JMeterTreeNode node;
+        final String origName;
+        String name;
+        final String origValue;
+        String value;
+        final String sourceLabel;
+        final int usageCount;
+        final boolean defined;
+        final boolean isProperty;
+        final boolean isScript;
+        final boolean isCsv;
+        final boolean isUdv;
+
+        VarRow(Section primarySection, Source source, JMeterTreeNode node, String name, String value,
+                String sourceLabel, int usageCount, boolean defined, boolean isProperty, boolean isScript, boolean isCsv, boolean isUdv) {
+            this.primarySection = primarySection;
+            this.source = source;
+            this.node = node;
+            this.origName = name;
+            this.name = name;
+            this.origValue = value == null ? "" : value;
+            this.value = this.origValue;
+            this.sourceLabel = sourceLabel;
+            this.usageCount = usageCount;
+            this.defined = defined;
+            this.isProperty = isProperty;
+            this.isScript = isScript;
+            this.isCsv = isCsv;
+            this.isUdv = isUdv;
+        }
+
+        String expression() {
+            return "${" + name + "}";
+        }
+
+        String usageText() {
+            if (!defined && !isProperty) return "Undefined (" + usageCount + "x)";
+            return usageCount == 0 ? "Unused" : usageCount + "x";
+        }
+
+        boolean isUnused() {
+            return usageCount == 0;
+        }
+
+        boolean nameChanged() {
+            return !name.equals(origName);
+        }
+
+        boolean valueChanged() {
+            return !value.equals(origValue);
+        }
+    }
+
+    private final List<VarRow> allRows = new ArrayList<VarRow>();
+    private final JTabbedPane tabs = new JTabbedPane();
+    private final JTextField filter = new JTextField(20);
+    private final JCheckBox onlyUnused = new JCheckBox("Unused only");
     private final JLabel summary = new JLabel(" ");
-    private VariableIndex ix;
-    private List<Ref> shownTypos = new ArrayList<Ref>();
-    private List<JMeterTreeNode> locNodes = new ArrayList<JMeterTreeNode>();
-    private int cycle;
+    private final JLabel editNotice = new JLabel(" ");
+
+    private final JButton addBtn = new JButton("Add");
+    private final JButton copyBtn = new JButton("Copy");
+    private final JButton exportBtn = new JButton("Export");
+    private final JButton editBtn = new JButton("Edit");
+    private final JButton saveBtn = new JButton("Save");
+    private final JButton refreshBtn = new JButton("Refresh");
+
+    private final SectionTableModel[] models = new SectionTableModel[Section.values().length];
+    private final JTable[] tables = new JTable[Section.values().length];
+    private boolean editing;
 
     public static void open() {
         if (instance == null || !instance.isDisplayable()) instance = new VariableInspectorDialog();
@@ -71,269 +154,631 @@ public final class VariableInspectorDialog extends JDialog {
         instance.toFront();
     }
 
-    private static DefaultTableModel ro(String[] cols) {
-        return new DefaultTableModel(cols, 0) {
-            @Override public boolean isCellEditable(int r, int c) { return false; }
-            @Override public Class<?> getColumnClass(int c) { return c == 1 ? Integer.class : String.class; }
-        };
-    }
-
     private VariableInspectorDialog() {
-        super(Gui.frame(), "Studio - JMX Variable Inspector", false);
-        setSize(980, 640);
+        super(Gui.frame(), "Studio - Variable Inspector", false);
+        setSize(940, 580);
         setLocationRelativeTo(Gui.frame());
-        varTable.setAutoCreateRowSorter(true);
-        varTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        locTable.setAutoCreateRowSorter(false);
-        typoTable.setAutoCreateRowSorter(true);
 
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        top.add(new JLabel("Filter:")); top.add(filter); top.add(onlyUndefined); top.add(onlyUnused); top.add(summary);
-        DocumentListener dl = new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { fillVars(); }
-            public void removeUpdate(DocumentEvent e) { fillVars(); }
-            public void changedUpdate(DocumentEvent e) { fillVars(); }
-        };
-        filter.getDocument().addDocumentListener(dl);
-        ActionListener re = new ActionListener() { public void actionPerformed(ActionEvent e) { fillVars(); } };
-        onlyUndefined.addActionListener(re);
-        onlyUnused.addActionListener(re);
+        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        top.add(new JLabel("Filter:"));
+        top.add(filter);
+        top.add(onlyUnused);
+        top.add(summary);
 
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(varTable), new JScrollPane(locTable));
-        split.setResizeWeight(0.6);
-        JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Variables", split);
-        JPanel missPanel = new JPanel(new BorderLayout(4, 4));
-        missPanel.add(new JLabel("  Variables used in the script but never defined (typical for an imported or old script). Select rows and create them."), BorderLayout.NORTH);
-        missPanel.add(new JScrollPane(missTable), BorderLayout.CENTER);
-        JPanel missBtn = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        missBtn.add(button("Select all", new Runnable() { public void run() { missTable.selectAll(); } }));
-        missBtn.add(button("Create selected variables...", new Runnable() { public void run() { createMissing(); } }));
-        missPanel.add(missBtn, BorderLayout.SOUTH);
-        tabs.addTab("Missing variables", missPanel);
-        JPanel hintPanel = new JPanel(new BorderLayout(4, 4));
-        hintPanel.add(new JLabel("  Correlation / parameterization hints - double-click to jump to the request"), BorderLayout.NORTH);
-        hintPanel.add(new JScrollPane(hintList), BorderLayout.CENTER);
-        tabs.addTab("Correlation hints", hintPanel);
-        tabs.addTab("Possible typos", new JScrollPane(typoTable));
-        hintList.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) {
-                DependencyModel.Suggestion sg = hintList.getSelectedValue();
-                if (e.getClickCount() == 2 && sg != null && sg.node != null) Gui.select(sg.node);
-            }
-        });
+        Section[] sections = Section.values();
+        for (int i = 0; i < sections.length; i++) {
+            final Section sec = sections[i];
+            models[i] = new SectionTableModel(sec);
+            final JTable tbl = new JTable(models[i]);
+            tbl.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+            tbl.setRowHeight(24);
+            tbl.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
+            tbl.getColumnModel().getColumn(0).setPreferredWidth(160);
+            tbl.getColumnModel().getColumn(1).setPreferredWidth(180);
+            tbl.getColumnModel().getColumn(2).setPreferredWidth(240);
+            tbl.getColumnModel().getColumn(3).setPreferredWidth(170);
+            tbl.getColumnModel().getColumn(4).setPreferredWidth(90);
+            tbl.addMouseListener(new MouseAdapter() {
+                @Override public void mouseClicked(MouseEvent e) {
+                    if (e.getClickCount() == 2 && !editing) {
+                        int r = tbl.getSelectedRow();
+                        if (r >= 0) {
+                            VarRow row = models[sec.ordinal()].rows.get(r);
+                            if (row.node != null) Gui.select(row.node);
+                        }
+                    }
+                }
+            });
+            tables[i] = tbl;
+            tabs.addTab(sec.title, new JScrollPane(tbl));
+        }
 
-        JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        btns.add(button("Find all / next", new Runnable() { public void run() { findNext(); } }));
-        btns.add(button("Replace everywhere...", new Runnable() { public void run() { replaceEverywhere(); } }));
-        btns.add(button("Rename everywhere...", new Runnable() { public void run() { renameEverywhere(); } }));
-        btns.add(button("Detect undefined", new Runnable() { public void run() { onlyUnused.setSelected(false); onlyUndefined.setSelected(true); fillVars(); } }));
-        btns.add(button("Find unused", new Runnable() { public void run() { onlyUndefined.setSelected(false); onlyUnused.setSelected(true); fillVars(); } }));
-        btns.add(button("Copy expressions", new Runnable() { public void run() { copyExpressions(); } }));
-        btns.add(button("Export CSV...", new Runnable() { public void run() { exportCsv(); } }));
-        btns.add(button("Fix selected typo", new Runnable() { public void run() { fixTypo(); } }));
-        btns.add(button("Refresh", new Runnable() { public void run() { load(); } }));
+        JPanel bottom = new JPanel(new BorderLayout());
+        JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        btns.add(addBtn);
+        btns.add(copyBtn);
+        btns.add(exportBtn);
+        btns.add(editBtn);
+        btns.add(saveBtn);
+        btns.add(refreshBtn);
+        editNotice.setForeground(new Color(80, 95, 115));
+        bottom.add(btns, BorderLayout.WEST);
+        bottom.add(editNotice, BorderLayout.EAST);
 
         JPanel root = new JPanel(new BorderLayout(6, 6));
-        root.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        root.add(top, BorderLayout.NORTH); root.add(tabs, BorderLayout.CENTER); root.add(btns, BorderLayout.SOUTH);
+        root.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        root.add(top, BorderLayout.NORTH);
+        root.add(tabs, BorderLayout.CENTER);
+        root.add(bottom, BorderLayout.SOUTH);
         setContentPane(root);
 
-        varTable.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
-            public void valueChanged(ListSelectionEvent e) { if (!e.getValueIsAdjusting()) fillLocations(); }
-        });
-        locTable.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) {
-                int r = locTable.getSelectedRow();
-                if (e.getClickCount() == 2 && r >= 0 && r < locNodes.size()) Gui.select(locNodes.get(r));
+        DocumentListener dl = new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { applyFilters(); }
+            public void removeUpdate(DocumentEvent e) { applyFilters(); }
+            public void changedUpdate(DocumentEvent e) { applyFilters(); }
+        };
+        filter.getDocument().addDocumentListener(dl);
+        onlyUnused.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { applyFilters(); } });
+        tabs.addChangeListener(new ChangeListener() {
+            @Override public void stateChanged(ChangeEvent e) {
+                if (editing) setEditing(false);
+                updateSectionUi();
             }
         });
-        typoTable.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) {
-                int r = typoTable.getSelectedRow();
-                if (e.getClickCount() == 2 && r >= 0) Gui.select(shownTypos.get(typoTable.convertRowIndexToModel(r)).node);
-            }
-        });
+
+        addBtn.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { addForCurrentSection(); } });
+        copyBtn.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { copyCurrentSection(); } });
+        exportBtn.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { exportCurrentSection(); } });
+        editBtn.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { toggleEdit(); } });
+        saveBtn.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { saveEdits(); } });
+        refreshBtn.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { load(); } });
+
+        updateButtons();
     }
 
-    private static JButton button(String t, final Runnable r) {
-        JButton b = new JButton(t);
-        b.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { r.run(); } });
-        return b;
+    private Section activeSection() {
+        int idx = Math.max(0, tabs.getSelectedIndex());
+        return Section.values()[idx];
     }
 
-    // ---------------------------------------------------------------- data
+    private JTable activeTable() {
+        return tables[activeSection().ordinal()];
+    }
+
+    private SectionTableModel activeModel() {
+        return models[activeSection().ordinal()];
+    }
+
+    // ------------------------------------------------------------------ data
     private void load() {
-        ix = VariableIndex.scan();
-        fillVars();
-        fillTypos();
-        fillMissing();
-        fillHints();
-    }
-
-    private void fillVars() {
-        if (ix == null) return;
-        String f = filter.getText().trim().toLowerCase();
-        Map<String, List<Def>> defs = ix.defsByName();
+        setEditing(false);
+        allRows.clear();
+        VariableIndex ix = VariableIndex.scan();
         Map<String, List<Ref>> refs = ix.refsByName();
-        Set<String> names = new LinkedHashSet<String>();
-        for (Def d : ix.defs) if (d.source != VariableIndex.Source.PROPERTY) names.add(d.name);
-        names.addAll(refs.keySet());
-        List<String> unused = ix.unused();
-        varModel.setRowCount(0);
-        int undefined = 0;
-        for (String n : names) {
-            if (!f.isEmpty() && !n.toLowerCase().contains(f)) continue;
-            List<Ref> r = refs.get(n);
-            int occ = r == null ? 0 : r.size();
-            boolean def = ix.isDefined(n);
-            boolean isUnused = unused.contains(n);
-            if (onlyUndefined.isSelected() && def) continue;
-            if (onlyUnused.isSelected() && !isUnused) continue;
-            Set<String> src = new LinkedHashSet<String>();
-            List<Def> dl = defs.get(n);
-            if (dl != null) for (Def d : dl) src.add(d.describe());
-            String status = !def ? "UNDEFINED" : isUnused ? "Unused" : "OK";
-            if (!def) undefined++;
-            varModel.addRow(new Object[]{"${" + n + "}", occ, src.isEmpty() ? "-" : join(src), status});
+        Map<String, List<Ref>> propRefs = ix.propRefsByName();
+        Set<String> seenKeys = new LinkedHashSet<String>();
+
+        for (Def d : ix.defs) {
+            Section sec = classify(d.source);
+            boolean isProp = d.source == Source.PROPERTY;
+            boolean isScript = d.source == Source.JSR223;
+            boolean isCsv = d.source == Source.CSV;
+            boolean isUdv = d.source == Source.USER_DEFINED;
+            String key = (isProp ? "P:" : sec.name() + ":") + d.name + "@" + (d.node != null ? System.identityHashCode(d.node) : 0);
+            if (!seenKeys.add(key)) continue;
+
+            int usage = isProp
+                    ? countRefs(propRefs.get(d.name))
+                    : countVarUsage(d.name, refs);
+            allRows.add(new VarRow(sec, d.source, d.node, d.name, d.value, d.source.label,
+                    usage, true, isProp, isScript, isCsv, isUdv));
         }
-        summary.setText("   " + varModel.getRowCount() + " variables, " + undefined + " undefined, " + ix.typos().size() + " possible typos");
-        locModel.setRowCount(0);
-        locNodes.clear();
-    }
 
-    private void fillTypos() {
-        typoModel.setRowCount(0);
-        shownTypos = ix.typos();
-        for (Ref r : shownTypos) typoModel.addRow(new Object[]{Gui.path(r.node), r.property, r.describe(), r.raw});
-    }
-
-    private String selectedName() {
-        int r = varTable.getSelectedRow();
-        if (r < 0) return null;
-        String v = (String) varModel.getValueAt(varTable.convertRowIndexToModel(r), 0);
-        return v.substring(2, v.length() - 1);
-    }
-
-    private void fillLocations() {
-        locModel.setRowCount(0);
-        locNodes.clear();
-        String n = selectedName();
-        if (n == null || ix == null) return;
-        Map<String, List<Def>> defs = ix.defsByName();
-        if (defs.containsKey(n)) for (Def d : defs.get(n)) { locModel.addRow(new Object[]{Gui.path(d.node), "(definition)", d.describe()}); locNodes.add(d.node); }
-        List<Ref> r = ix.refsByName().get(n);
-        if (r != null) for (Ref x : r) {
-            locModel.addRow(new Object[]{Gui.path(x.node), x.property, x.kind == VariableIndex.Kind.SCRIPT_USE ? "vars.get()" : "Reference"});
-            locNodes.add(x.node);
+        // Include JMeter properties referenced via ${__P(name)} / props.get("name") that aren't defined via props.put
+        Set<String> definedProps = new LinkedHashSet<String>();
+        for (VarRow r : allRows) if (r.isProperty) definedProps.add(r.name);
+        for (Map.Entry<String, List<Ref>> en : propRefs.entrySet()) {
+            if (definedProps.contains(en.getKey())) continue;
+            List<Ref> rlist = en.getValue();
+            JMeterTreeNode firstNode = rlist.isEmpty() ? null : rlist.get(0).node;
+            allRows.add(new VarRow(Section.PROPERTIES, Source.PROPERTY, firstNode, en.getKey(),
+                    "(JMeter property)", Source.PROPERTY.label, rlist.size(), true, true, false, false, false));
         }
-        cycle = 0;
+
+        // Include undefined ${var} references under Parameters so user still sees unmapped variables
+        for (String u : ix.undefined()) {
+            List<Ref> rlist = refs.get(u);
+            JMeterTreeNode firstNode = (rlist == null || rlist.isEmpty()) ? null : rlist.get(0).node;
+            int cnt = rlist == null ? 0 : rlist.size();
+            allRows.add(new VarRow(Section.PARAMETERS, Source.USER_DEFINED, firstNode, u,
+                    "", "Undefined reference", cnt, false, false, false, false, false));
+        }
+
+        applyFilters();
     }
 
-    private void fillMissing() {
-        missModel.setRowCount(0);
-        missNames = new ArrayList<String>();
-        missNodes = new ArrayList<JMeterTreeNode>();
-        Map<String, List<Ref>> refs = ix.refsByName();
-        for (String n : ix.undefined()) {
-            List<Ref> r = refs.get(n);
-            boolean tokenish = n.toLowerCase().matches(".*(token|auth|jwt|session|csrf|bearer|cookie|sid|secret|nonce|_id$|^id$|id$).*");
-            missNames.add(n);
-            missNodes.add(r.get(0).node);
-            missModel.addRow(new Object[]{"${" + n + "}", r.size() + "x", Gui.path(r.get(0).node),
-                tokenish ? "Correlation - extract from a response (right-click the response > Studio > Correlation)" : "Parameter - create as User Defined Variable / CSV / property"});
+    private static int countRefs(List<Ref> list) {
+        return list == null ? 0 : list.size();
+    }
+
+    private static int countVarUsage(String name, Map<String, List<Ref>> refs) {
+        int total = countRefs(refs.get(name));
+        String prefix = name + "_";
+        for (Map.Entry<String, List<Ref>> en : refs.entrySet()) {
+            String k = en.getKey();
+            if (k.startsWith(prefix) && (k.matches(Pattern.quote(name) + "(?:_g\\d*|_\\d+(?:_g\\d+)?|_matchNr|_ALL)$"))) {
+                total += en.getValue().size();
+            }
+        }
+        return total;
+    }
+
+    private static Section classify(Source s) {
+        switch (s) {
+            case CSV: return Section.CSV;
+            case JSON:
+            case REGEX:
+            case BOUNDARY:
+            case XPATH:
+            case EXTRACTOR:
+            case FOREACH:
+                return Section.CORRELATION;
+            case PROPERTY: return Section.PROPERTIES;
+            case JSR223: return Section.SCRIPTS;
+            default: return Section.PARAMETERS;
         }
     }
 
-    private void fillHints() {
-        hintModel.clear();
+    private void applyFilters() {
+        String q = filter.getText().trim().toLowerCase();
+        boolean unusedOnly = onlyUnused.isSelected();
+
+        for (Section sec : Section.values()) {
+            SectionTableModel m = models[sec.ordinal()];
+            m.rows.clear();
+            for (VarRow r : allRows) {
+                if (sec != Section.ALL && r.primarySection != sec) continue;
+                if (unusedOnly && !r.isUnused()) continue;
+                if (!q.isEmpty()) {
+                    boolean hit = r.name.toLowerCase().contains(q)
+                            || r.expression().toLowerCase().contains(q)
+                            || r.value.toLowerCase().contains(q)
+                            || r.sourceLabel.toLowerCase().contains(q);
+                    if (!hit) continue;
+                }
+                m.rows.add(r);
+            }
+            m.fireTableDataChanged();
+        }
+        updateSectionUi();
+    }
+
+    private void updateSectionUi() {
+        SectionTableModel m = activeModel();
+        int unusedCnt = 0;
+        for (VarRow r : m.rows) if (r.isUnused()) unusedCnt++;
+        summary.setText("  " + m.rows.size() + " variable(s)  |  " + unusedCnt + " unused");
+        updateButtons();
+    }
+
+    private void updateButtons() {
+        Section sec = activeSection();
+        boolean isScripts = sec == Section.SCRIPTS;
+        boolean canAdd = sec != Section.ALL && sec != Section.SCRIPTS && !editing;
+        addBtn.setEnabled(canAdd);
+        editBtn.setEnabled(!isScripts);
+        editBtn.setText(editing ? "Cancel Edit" : "Edit");
+        saveBtn.setEnabled(editing && !isScripts);
+        if (isScripts) {
+            editNotice.setText("Script variables are view-only  ");
+        } else if (editing) {
+            editNotice.setText(sec == Section.CSV
+                    ? "Edit Name, Expression, or Column (e.g. Column 2), then click Save  "
+                    : "Edit Name or Expression (both stay in sync), then click Save  ");
+        } else {
+            editNotice.setText("Double-click any row to jump to element  ");
+        }
+    }
+
+    private void setEditing(boolean on) {
+        if (on && activeSection() == Section.SCRIPTS) return;
+        JTable tbl = activeTable();
+        if (!on && tbl.isEditing() && tbl.getCellEditor() != null) {
+            tbl.getCellEditor().cancelCellEditing();
+        }
+        editing = on;
+        if (!on) {
+            for (VarRow r : allRows) {
+                r.name = r.origName;
+                r.value = r.origValue;
+            }
+            activeModel().fireTableDataChanged();
+        }
+        updateButtons();
+    }
+
+    private void toggleEdit() {
+        setEditing(!editing);
+    }
+
+    // --------------------------------------------------------------- actions
+    private void addForCurrentSection() {
+        Section sec = activeSection();
+        switch (sec) {
+            case CSV:
+                ParameterizeDialog.openForStore(VariableStore.Store.CSV);
+                load();
+                break;
+            case PARAMETERS:
+                ParameterizeDialog.openForStore(VariableStore.Store.USER_DEFINED);
+                load();
+                break;
+            case PROPERTIES:
+                ParameterizeDialog.openForStore(VariableStore.Store.PROPERTIES);
+                load();
+                break;
+            case CORRELATION:
+                addCorrelationExtractor();
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void addCorrelationExtractor() {
+        List<JMeterTreeNode> samplers = Gui.samplers();
+        if (samplers.isEmpty()) {
+            Gui.error(this, "No samplers found in the test plan to attach the extractor to.");
+            return;
+        }
+        String[] samplerNames = new String[samplers.size()];
+        for (int i = 0; i < samplers.size(); i++) samplerNames[i] = samplers.get(i).getName();
+        JComboBox<String> samplerBox = new JComboBox<String>(samplerNames);
+        JComboBox<String> typeBox = new JComboBox<String>(new String[]{"JSON Extractor", "Regular Expression Extractor", "Boundary Extractor", "XPath Extractor"});
+        Set<String> used = new LinkedHashSet<String>();
+        for (VarRow r : allRows) used.add(r.name.toLowerCase());
+        JTextField nameField = new JTextField(ParameterizeDialog.nextUniqueName(used), 22);
+        JTextField exprField = new JTextField(22);
+        JTextField rightField = new JTextField(22);
+        JTextField matchField = new JTextField("1", 8);
+
+        JPanel p = new JPanel(new GridBagLayout());
+        GridBagConstraints g = new GridBagConstraints();
+        g.insets = new Insets(4, 4, 4, 4); g.anchor = GridBagConstraints.WEST; g.fill = GridBagConstraints.HORIZONTAL;
+        int row = 0;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Sampler:"), g);
+        g.gridx = 1; g.weightx = 1; p.add(samplerBox, g); row++;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Extractor type:"), g);
+        g.gridx = 1; g.weightx = 1; p.add(typeBox, g); row++;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Variable name:"), g);
+        g.gridx = 1; g.weightx = 1; p.add(nameField, g); row++;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Expression / Left boundary:"), g);
+        g.gridx = 1; g.weightx = 1; p.add(exprField, g); row++;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Right boundary (Boundary only):"), g);
+        g.gridx = 1; g.weightx = 1; p.add(rightField, g); row++;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Match No.:"), g);
+        g.gridx = 1; g.weightx = 1; p.add(matchField, g);
+
+        if (JOptionPane.showConfirmDialog(this, p, "Add Correlation Variable", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        String vn = nameField.getText().trim();
+        String expr = exprField.getText().trim();
+        if (!vn.matches("[A-Za-z_0-9][A-Za-z_0-9.\\-]*")) { Gui.error(this, "Invalid variable name."); return; }
+        if (expr.isEmpty()) { Gui.error(this, "Expression is required."); return; }
+
+        JMeterTreeNode target = samplers.get(samplerBox.getSelectedIndex());
+        String matchNo = matchField.getText().trim().isEmpty() ? "1" : matchField.getText().trim();
+        String dv = vn + "_not_found";
         try {
-            DependencyModel m = DependencyModel.build();
-            for (DependencyModel.Suggestion sg : m.suggestions) hintModel.addElement(sg);
-        } catch (RuntimeException ex) { hintModel.addElement(new DependencyModel.Suggestion("Could not analyse the plan: " + ex, null)); }
-        if (hintModel.isEmpty()) hintModel.addElement(new DependencyModel.Suggestion("No hard-coded tokens/IDs or unused extractor variables found.", null));
+            TestElement ex;
+            switch (typeBox.getSelectedIndex()) {
+                case 0:
+                    ex = Gui.create("org.apache.jmeter.extractor.json.jsonpath.JSONPostProcessor",
+                            "org.apache.jmeter.extractor.json.jsonpath.gui.JSONPostProcessorGui", "JSON Extractor - " + vn);
+                    ex.setProperty("JSONPostProcessor.referenceNames", vn);
+                    ex.setProperty("JSONPostProcessor.jsonPathExprs", expr);
+                    ex.setProperty("JSONPostProcessor.match_numbers", matchNo);
+                    ex.setProperty("JSONPostProcessor.defaultValues", dv);
+                    ex.setProperty("JSONPostProcessor.compute_concat", false);
+                    break;
+                case 2:
+                    ex = Gui.create("org.apache.jmeter.extractor.BoundaryExtractor",
+                            "org.apache.jmeter.extractor.gui.BoundaryExtractorGui", "Boundary Extractor - " + vn);
+                    ex.setProperty("BoundaryExtractor.useHeaders", "false");
+                    ex.setProperty("BoundaryExtractor.refname", vn);
+                    ex.setProperty("BoundaryExtractor.lboundary", expr);
+                    ex.setProperty("BoundaryExtractor.rboundary", rightField.getText());
+                    ex.setProperty("BoundaryExtractor.default", dv);
+                    ex.setProperty("BoundaryExtractor.match_number", matchNo);
+                    break;
+                case 3:
+                    ex = Gui.create("org.apache.jmeter.extractor.XPathExtractor",
+                            "org.apache.jmeter.extractor.gui.XPathExtractorGui", "XPath Extractor - " + vn);
+                    ex.setProperty("XPathExtractor.refname", vn);
+                    ex.setProperty("XPathExtractor.xpathQuery", expr);
+                    ex.setProperty("XPathExtractor.default", dv);
+                    ex.setProperty("XPathExtractor.matchNumber", matchNo);
+                    break;
+                default:
+                    ex = Gui.create("org.apache.jmeter.extractor.RegexExtractor",
+                            "org.apache.jmeter.extractor.gui.RegexExtractorGui", "Regex Extractor - " + vn);
+                    ex.setProperty("RegexExtractor.useHeaders", "false");
+                    ex.setProperty("RegexExtractor.refname", vn);
+                    ex.setProperty("RegexExtractor.regex", expr);
+                    ex.setProperty("RegexExtractor.template", "$1$");
+                    ex.setProperty("RegexExtractor.default", dv);
+                    ex.setProperty("RegexExtractor.match_number", matchNo);
+                    break;
+            }
+            GuiPackage.getInstance().getTreeModel().addComponent(ex, target);
+            Gui.refreshAfterModel();
+            load();
+        } catch (Exception exErr) {
+            Gui.error(this, "Could not add extractor: " + exErr.getMessage());
+        }
     }
 
-    private void createMissing() {
-        int[] rows = missTable.getSelectedRows();
-        if (rows.length == 0) { Gui.info(this, "Select one or more variables first."); return; }
-        List<String> names = new ArrayList<String>();
-        for (int r : rows) names.add(missNames.get(missTable.convertRowIndexToModel(r)));
-        JMeterTreeNode where = missNodes.get(missTable.convertRowIndexToModel(rows[0]));
-        ParameterizeDialog.openForNames(names, where);
-        load();
+    private void copyCurrentSection() {
+        JTable tbl = activeTable();
+        SectionTableModel m = activeModel();
+        int[] sel = tbl.getSelectedRows();
+        StringBuilder sb = new StringBuilder();
+        if (sel.length > 0) {
+            for (int r : sel) {
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(m.rows.get(r).expression());
+            }
+        } else {
+            for (VarRow r : m.rows) {
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(r.expression());
+            }
+        }
+        if (sb.length() == 0) {
+            Gui.info(this, "No variables to copy in '" + activeSection().title + "'.");
+            return;
+        }
+        Gui.copy(sb.toString());
+        Gui.info(this, "Copied " + (sel.length > 0 ? sel.length : m.rows.size()) + " expression(s) from '" + activeSection().title + "'.");
     }
 
-    // ------------------------------------------------------------- actions
-    private void findNext() {
-        if (locNodes.isEmpty()) { Gui.info(this, "Select a variable first."); return; }
-        locTable.setRowSelectionInterval(cycle % locNodes.size(), cycle % locNodes.size());
-        Gui.select(locNodes.get(cycle % locNodes.size()));
-        cycle++;
-    }
-
-    private void replaceEverywhere() {
-        String n = selectedName();
-        JTextField f = new JTextField(n == null ? "" : "${" + n + "}"), r = new JTextField();
-        Object[] msg = {"Find (exact text):", f, "Replace with:", r};
-        if (JOptionPane.showConfirmDialog(this, msg, "Replace everywhere", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
-        int c = Refactor.replaceText(f.getText(), r.getText());
-        Gui.refreshAfterModel();
-        Gui.info(this, c + " value(s) changed across the test plan.");
-        load();
-    }
-
-    private void renameEverywhere() {
-        String n = selectedName();
-        if (n == null) { Gui.info(this, "Select a variable first."); return; }
-        String nn = JOptionPane.showInputDialog(this, "Rename ${" + n + "} to (name only, no ${ }):", n);
-        if (nn == null || nn.trim().equals(n)) return;
-        nn = nn.trim();
-        if (!nn.matches("[A-Za-z_0-9][A-Za-z_0-9.\\-]*")) { Gui.error(this, "Invalid variable name. Use letters, digits, _ . -"); return; }
-        if (ix.isDefined(nn) && JOptionPane.showConfirmDialog(this, "${" + nn + "} already exists. Merge both variables?", "Rename", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
-        int c = Refactor.rename(n, nn, true, true);
-        Gui.refreshAfterModel();
-        Gui.info(this, "Renamed in " + c + " value(s): definitions, ${} references and vars.get/put() strings.");
-        load();
-    }
-
-    private void copyExpressions() {
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < varTable.getRowCount(); i++) b.append(varTable.getValueAt(i, 0)).append('\n');
-        Gui.copy(b.toString().trim());
-    }
-
-    private void exportCsv() {
+    private void exportCurrentSection() {
+        Section sec = activeSection();
+        SectionTableModel m = activeModel();
+        if (m.rows.isEmpty()) {
+            Gui.info(this, "No variables to export in '" + sec.title + "'.");
+            return;
+        }
         JFileChooser fc = new JFileChooser();
-        fc.setSelectedFile(new File("variables.csv"));
+        fc.setSelectedFile(new File(sec.title.toLowerCase().replaceAll("[^a-z0-9]+", "_") + ".csv"));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try (FileWriter w = new FileWriter(fc.getSelectedFile())) {
-            w.write("variable,occurrences,defined_by,status\n");
-            for (int i = 0; i < varModel.getRowCount(); i++) {
-                w.write(csv(varModel.getValueAt(i, 0)) + "," + varModel.getValueAt(i, 1) + "," + csv(varModel.getValueAt(i, 2)) + "," + csv(varModel.getValueAt(i, 3)) + "\n");
+            w.write("Name,Expression,Value,Source,Usage\n");
+            for (VarRow r : m.rows) {
+                w.write(csv(r.name) + "," + csv(r.expression()) + "," + csv(r.value) + "," + csv(r.sourceLabel) + "," + csv(r.usageText()) + "\n");
             }
-        } catch (IOException ex) { Gui.error(this, ex.getMessage()); }
+            Gui.info(this, "Exported " + m.rows.size() + " row(s) from '" + sec.title + "'.");
+        } catch (IOException ex) {
+            Gui.error(this, ex.getMessage());
+        }
     }
 
-    private void fixTypo() {
-        int r = typoTable.getSelectedRow();
-        if (r < 0) { Gui.info(this, "Select a row on the 'Possible typos' tab first."); return; }
-        Ref t = shownTypos.get(typoTable.convertRowIndexToModel(r));
-        Matcher m = Pattern.compile("[A-Za-z_0-9][A-Za-z_0-9.\\-]*").matcher(t.raw.replace("$", ""));
-        if (t.kind == VariableIndex.Kind.TYPO_UNCLOSED || !m.find()) { Gui.info(this, "This one needs a manual fix - open the element and close the expression."); return; }
-        String fixed = "${" + m.group() + "}";
-        if (JOptionPane.showConfirmDialog(this, "Replace every '" + t.raw + "' with '" + fixed + "'?", "Fix typo", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
-        int c = Refactor.replaceText(t.raw, fixed);
+    private void saveEdits() {
+        JTable tbl = activeTable();
+        if (tbl.isEditing() && tbl.getCellEditor() != null) {
+            tbl.getCellEditor().stopCellEditing();
+        }
+        SectionTableModel m = activeModel();
+
+        // Validate edited names first
+        for (VarRow r : m.rows) {
+            if (r.isScript) continue;
+            if (r.nameChanged() && !r.name.matches("[A-Za-z_0-9][A-Za-z_0-9.\\-]*")) {
+                Gui.error(this, "Invalid variable name: '" + r.name + "'. Use letters, digits, _ . -");
+                return;
+            }
+        }
+
+        int changes = 0;
+        // 1. Apply renames (script + definitions + ${} references)
+        Map<String, String> renamedMap = new LinkedHashMap<String, String>();
+        for (VarRow r : m.rows) {
+            if (r.isScript || !r.nameChanged()) continue;
+            if (r.isProperty) {
+                changes += Refactor.renameProperty(r.origName, r.name);
+            } else {
+                changes += Refactor.rename(r.origName, r.name, true, true);
+            }
+            renamedMap.put(r.origName, r.name);
+        }
+
+        // 2. Apply CSV column alignment changes (group by CSVDataSet node)
+        Map<JMeterTreeNode, Map<String, Integer>> csvEdits = new LinkedHashMap<JMeterTreeNode, Map<String, Integer>>();
+        for (VarRow r : m.rows) {
+            if (!r.isCsv || r.node == null || !r.valueChanged()) continue;
+            Integer targetCol = parseColumnNumber(r.value);
+            if (targetCol == null || targetCol < 1) {
+                Gui.error(this, "Invalid CSV column for '" + r.name + "': '" + r.value + "'. Use e.g. Column 1, Column 2.");
+                return;
+            }
+            Map<String, Integer> map = csvEdits.get(r.node);
+            if (map == null) csvEdits.put(r.node, map = new LinkedHashMap<String, Integer>());
+            map.put(r.name, targetCol);
+        }
+        for (Map.Entry<JMeterTreeNode, Map<String, Integer>> en : csvEdits.entrySet()) {
+            if (applyCsvAlignment(en.getKey(), en.getValue())) changes++;
+        }
+
+        // 3. Apply UDV value edits
+        for (VarRow r : m.rows) {
+            if (!r.isUdv || r.node == null || !r.valueChanged()) continue;
+            if (updateUdvValue(r.node.getTestElement(), r.name, r.value)) changes++;
+        }
+
         Gui.refreshAfterModel();
-        Gui.info(this, c + " value(s) fixed.");
+        editing = false;
         load();
+        Gui.info(this, changes > 0 ? "Saved changes (" + changes + " update(s) applied across the script)." : "No changes detected.");
     }
 
-    private static String csv(Object o) { return "\"" + String.valueOf(o).replace("\"", "\"\"") + "\""; }
+    private static boolean applyCsvAlignment(JMeterTreeNode csvNode, Map<String, Integer> targetCols) {
+        TestElement el = csvNode.getTestElement();
+        if (el == null) return false;
+        String delim = el.getPropertyAsString("delimiter", ",");
+        if ("\\t".equals(delim)) delim = "\t";
+        if (delim.isEmpty()) delim = ",";
+        String raw = el.getPropertyAsString("variableNames");
+        if (raw.isEmpty()) return false;
 
-    private static String join(Set<String> s) {
-        StringBuilder b = new StringBuilder();
-        for (String x : s) { if (b.length() > 0) b.append(", "); b.append(x); }
-        return b.toString();
+        List<String> current = new ArrayList<String>();
+        for (String p : raw.split(Pattern.quote(delim))) current.add(p.trim());
+
+        List<String> reordered = reorderCsvColumns(current, targetCols);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < reordered.size(); i++) {
+            if (i > 0) sb.append(delim);
+            sb.append(reordered.get(i));
+        }
+        String updated = sb.toString();
+        if (updated.equals(raw)) return false;
+        el.setProperty("variableNames", updated);
+        return true;
+    }
+
+    /** Reorders CSV variable names according to requested 1-based column numbers (e.g. a->2 swaps a,b to b,a). */
+    static List<String> reorderCsvColumns(List<String> current, Map<String, Integer> targetCols) {
+        int n = current.size();
+        if (n <= 1 || targetCols == null || targetCols.isEmpty()) return new ArrayList<String>(current);
+
+        // If exactly one variable's column changed, swap it with the variable currently at that column
+        if (targetCols.size() == 1) {
+            Map.Entry<String, Integer> single = targetCols.entrySet().iterator().next();
+            int fromIdx = current.indexOf(single.getKey());
+            int toIdx = Math.max(0, Math.min(n - 1, single.getValue() - 1));
+            List<String> out = new ArrayList<String>(current);
+            if (fromIdx >= 0 && toIdx != fromIdx) {
+                String displaced = out.get(toIdx);
+                out.set(toIdx, out.get(fromIdx));
+                out.set(fromIdx, displaced);
+            }
+            return out;
+        }
+
+        // General multi-column alignment
+        String[] slots = new String[n];
+        List<String> unplaced = new ArrayList<String>();
+        for (String name : current) {
+            Integer col = targetCols.get(name);
+            if (col != null) {
+                int idx = Math.max(0, Math.min(n - 1, col - 1));
+                while (idx < n && slots[idx] != null) idx++;
+                if (idx >= n) {
+                    idx = 0;
+                    while (idx < n && slots[idx] != null) idx++;
+                }
+                if (idx < n) slots[idx] = name;
+                else unplaced.add(name);
+            } else {
+                unplaced.add(name);
+            }
+        }
+        int u = 0;
+        for (int i = 0; i < n && u < unplaced.size(); i++) {
+            if (slots[i] == null) slots[i] = unplaced.get(u++);
+        }
+        List<String> out = new ArrayList<String>(n);
+        for (String s : slots) if (s != null) out.add(s);
+        return out;
+    }
+
+    static Integer parseColumnNumber(String text) {
+        if (text == null) return null;
+        Matcher m = Pattern.compile("(\\d+)").matcher(text.trim());
+        if (!m.find()) return null;
+        try { return Integer.parseInt(m.group(1)); } catch (NumberFormatException ex) { return null; }
+    }
+
+    private static boolean updateUdvValue(TestElement el, String varName, String newVal) {
+        if (el instanceof Arguments) {
+            return setArgValue((Arguments) el, varName, newVal);
+        }
+        if (el instanceof TestPlan) {
+            JMeterProperty p = el.getProperty("TestPlan.user_defined_variables");
+            if (p != null && p.getObjectValue() instanceof Arguments) {
+                return setArgValue((Arguments) p.getObjectValue(), varName, newVal);
+            }
+        }
+        return false;
+    }
+
+    private static boolean setArgValue(Arguments args, String name, String val) {
+        PropertyIterator it = args.getArguments().iterator();
+        while (it.hasNext()) {
+            Object o = it.next().getObjectValue();
+            if (o instanceof Argument && name.equals(((Argument) o).getName())) {
+                ((Argument) o).setValue(val);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String csv(Object o) {
+        return "\"" + String.valueOf(o == null ? "" : o).replace("\"", "\"\"") + "\"";
+    }
+
+    // ----------------------------------------------------------- table model
+    private final class SectionTableModel extends AbstractTableModel {
+        private final Section section;
+        private final String[] cols = {"Name", "Expression", "Value", "Source", "Usage"};
+        final List<VarRow> rows = new ArrayList<VarRow>();
+
+        SectionTableModel(Section section) { this.section = section; }
+
+        @Override public int getRowCount() { return rows.size(); }
+        @Override public int getColumnCount() { return cols.length; }
+        @Override public String getColumnName(int c) { return cols[c]; }
+
+        @Override public boolean isCellEditable(int r, int c) {
+            if (!editing || section == Section.SCRIPTS) return false;
+            VarRow row = rows.get(r);
+            if (row.isScript) return false;
+            if (c == 0 || c == 1) return true; // Name and Expression stay in two-way sync
+            if (c == 2) return row.isCsv || row.isUdv; // CSV Column N or UDV Value editable
+            return false;
+        }
+
+        @Override public Object getValueAt(int r, int c) {
+            VarRow row = rows.get(r);
+            switch (c) {
+                case 0: return row.name;
+                case 1: return row.expression();
+                case 2: return row.value;
+                case 3: return row.sourceLabel;
+                default: return row.usageText();
+            }
+        }
+
+        @Override public void setValueAt(Object val, int r, int c) {
+            VarRow row = rows.get(r);
+            if (c == 0 || c == 1) {
+                String clean = ParameterizeDialog.stripExpressionSyntax(val == null ? "" : val.toString());
+                if (!clean.isEmpty()) {
+                    row.name = clean;
+                    fireTableCellUpdated(r, 0);
+                    fireTableCellUpdated(r, 1);
+                }
+            } else if (c == 2) {
+                String s = val == null ? "" : val.toString().trim();
+                if (row.isCsv) {
+                    Integer num = parseColumnNumber(s);
+                    row.value = num != null ? "Column " + num : s;
+                } else {
+                    row.value = val == null ? "" : val.toString();
+                }
+                fireTableCellUpdated(r, 2);
+            }
+        }
     }
 }

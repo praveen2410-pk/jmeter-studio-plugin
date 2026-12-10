@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Column-oriented test-data CSV: row 1 = variable names, rows below = that variable's values.
- * Used for the CSV Data Set Config that the parameterization dialog maintains next to the script.
+ * Column-oriented test-data CSV: row 1 = variable names (when headerRow=true), rows below = values.
+ * Also supports existing CSV files where variable names live only on the CSV Data Set Config element.
  */
 public final class CsvColumns {
     private final Map<String, List<String>> cols = new LinkedHashMap<String, List<String>>();
@@ -30,32 +30,68 @@ public final class CsvColumns {
     }
 
     public static CsvColumns load(File f) throws IOException {
+        return load(f, ',', null);
+    }
+
+    /**
+     * Loads a CSV file with the given delimiter.
+     * When {@code explicitHeaders} is non-null (ignoreFirstRow=false), row 0 is treated as data
+     * using {@code explicitHeaders} as the column names.
+     */
+    public static CsvColumns load(File f, char delim, List<String> explicitHeaders) throws IOException {
         CsvColumns c = new CsvColumns();
+        if (explicitHeaders != null) {
+            for (String h : explicitHeaders) {
+                String t = h.trim();
+                if (!t.isEmpty()) c.cols.put(t, new ArrayList<String>());
+            }
+        }
         if (!f.exists()) return c;
-        List<List<String>> rows = parse(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+        List<List<String>> rows = parse(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8), delim);
         if (rows.isEmpty()) return c;
-        List<String> header = rows.get(0);
-        for (String h : header) c.cols.put(h, new ArrayList<String>());
-        for (int r = 1; r < rows.size(); r++) {
+
+        List<String> header;
+        int startRow;
+        if (explicitHeaders != null && !explicitHeaders.isEmpty()) {
+            header = c.names();
+            startRow = 0;
+        } else {
+            header = rows.get(0);
+            for (String h : header) c.cols.put(h.trim(), new ArrayList<String>());
+            startRow = 1;
+        }
+
+        for (int r = startRow; r < rows.size(); r++) {
             List<String> row = rows.get(r);
-            for (int k = 0; k < header.size() && k < row.size(); k++) c.cols.get(header.get(k)).add(row.get(k));
+            for (int k = 0; k < header.size() && k < row.size(); k++) {
+                String colName = header.get(k).trim();
+                List<String> list = c.cols.get(colName);
+                if (list != null) list.add(row.get(k));
+            }
         }
         for (List<String> v : c.cols.values()) while (!v.isEmpty() && v.get(v.size() - 1).isEmpty()) v.remove(v.size() - 1);
         return c;
     }
 
     public void save(File f) throws IOException {
+        save(f, ',', true);
+    }
+
+    public void save(File f, char delim, boolean writeHeader) throws IOException {
         int max = 0;
         for (List<String> v : cols.values()) max = Math.max(max, v.size());
         StringBuilder b = new StringBuilder();
-        boolean first = true;
-        for (String n : cols.keySet()) { if (!first) b.append(','); b.append(q(n)); first = false; }
-        b.append('\n');
-        for (int r = 0; r < max; r++) {
-            first = true;
-            for (List<String> v : cols.values()) { if (!first) b.append(','); b.append(r < v.size() ? q(v.get(r)) : ""); first = false; }
+        if (writeHeader) {
+            boolean first = true;
+            for (String n : cols.keySet()) { if (!first) b.append(delim); b.append(q(n, delim)); first = false; }
             b.append('\n');
         }
+        for (int r = 0; r < max; r++) {
+            boolean first = true;
+            for (List<String> v : cols.values()) { if (!first) b.append(delim); b.append(r < v.size() ? q(v.get(r), delim) : ""); first = false; }
+            b.append('\n');
+        }
+        if (f.getParentFile() != null && !f.getParentFile().exists()) f.getParentFile().mkdirs();
         Files.write(f.toPath(), b.toString().getBytes(StandardCharsets.UTF_8));
     }
 
@@ -66,11 +102,16 @@ public final class CsvColumns {
         return false;
     }
 
-    private static String q(String s) {
-        return s.contains(",") || s.contains("\"") || s.contains("\n") || s.startsWith(" ") || s.endsWith(" ") ? "\"" + s.replace("\"", "\"\"") + "\"" : s;
+    private static String q(String s, char delim) {
+        return s.indexOf(delim) >= 0 || s.contains("\"") || s.contains("\n") || s.startsWith(" ") || s.endsWith(" ")
+                ? "\"" + s.replace("\"", "\"\"") + "\"" : s;
     }
 
     static List<List<String>> parse(String t) {
+        return parse(t, ',');
+    }
+
+    static List<List<String>> parse(String t, char delim) {
         List<List<String>> rows = new ArrayList<List<String>>();
         List<String> row = new ArrayList<String>();
         StringBuilder f = new StringBuilder();
@@ -82,7 +123,7 @@ public final class CsvColumns {
                 if (c == '"') { if (i + 1 < t.length() && t.charAt(i + 1) == '"') { f.append('"'); i++; } else inQ = false; }
                 else f.append(c);
             } else if (c == '"') inQ = true;
-            else if (c == ',') { row.add(f.toString()); f.setLength(0); }
+            else if (c == delim) { row.add(f.toString()); f.setLength(0); }
             else if (c == '\n') { row.add(f.toString()); f.setLength(0); rows.add(row); row = new ArrayList<String>(); }
             else f.append(c);
         }

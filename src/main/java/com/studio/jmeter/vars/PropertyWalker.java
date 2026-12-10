@@ -42,28 +42,36 @@ public final class PropertyWalker {
             JMeterProperty p = it.next();
             String k = p.getName();
             if (TestElement.GUI_CLASS.equals(k) || TestElement.TEST_CLASS.equals(k)) continue;
-            changes += walkProp(node, te, p, k, k, v);
+            changes += walkProp(node, te, te, p, k, k, v);
         }
         return changes;
     }
 
-    private static int walkProp(JMeterTreeNode node, TestElement te, JMeterProperty p, String top, String path, Visitor v) {
+    private static int walkProp(JMeterTreeNode node, TestElement te, TestElement owner, JMeterProperty p, String top, String path, Visitor v) {
         int c = 0;
         if (p instanceof MultiProperty) {
             int i = 0;
             PropertyIterator it = ((MultiProperty) p).iterator();
-            while (it.hasNext()) { c += walkProp(node, te, it.next(), top, path + "[" + i + "]", v); i++; }
+            while (it.hasNext()) { c += walkProp(node, te, owner, it.next(), top, path + "[" + i + "]", v); i++; }
         } else if (p instanceof TestElementProperty) {
             TestElement el = ((TestElementProperty) p).getElement();
             if (el != null) {
                 PropertyIterator it = el.propertyIterator();
-                while (it.hasNext()) { JMeterProperty sp = it.next(); c += walkProp(node, te, sp, top, path + "/" + sp.getName(), v); }
+                while (it.hasNext()) { JMeterProperty sp = it.next(); c += walkProp(node, te, el, sp, top, path + "/" + sp.getName(), v); }
             }
         } else {
             String val = p.getStringValue();
             if (val == null || val.isEmpty()) return 0;
             String nv = v.visit(node, te, top, path, val);
-            if (nv != null && !nv.equals(val)) { p.setObjectValue(nv); c++; }
+            if (nv != null && !nv.equals(val)) {
+                String propName = p.getName();
+                if (owner != null && propName != null && !propName.isEmpty() && owner.getProperty(propName) == p) {
+                    owner.setProperty(propName, nv);
+                } else {
+                    p.setObjectValue(nv);
+                }
+                c++;
+            }
         }
         return c;
     }
