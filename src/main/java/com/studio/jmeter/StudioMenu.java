@@ -1,9 +1,12 @@
 package com.studio.jmeter;
 
+import com.studio.jmeter.align.TreeAlignContextMenu;
 import com.studio.jmeter.compare.JmxCompareDialog;
 import com.studio.jmeter.mapper.VisualMapperFrame;
+import com.studio.jmeter.sla.SlaHighlighterInstaller;
 import com.studio.jmeter.ui.Gui;
 import com.studio.jmeter.ui.LiquidGlassInstaller;
+import com.studio.jmeter.ui.SearchTreeEnhancer;
 import com.studio.jmeter.ui.TextComponentDecorator;
 import com.studio.jmeter.ui.VariableInspectorDialog;
 import java.awt.Toolkit;
@@ -41,14 +44,17 @@ public class StudioMenu implements MenuCreator {
         javax.swing.SwingUtilities.invokeLater(new Runnable() {
             public void run() {
                 TextComponentDecorator.install();
+                TreeAlignContextMenu.install();
+                SearchTreeEnhancer.install();
+                SlaHighlighterInstaller.install();
                 LiquidGlassInstaller.install();
             }
         });
         JMenu m = new JMenu("Studio");
         int mask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMask() | KeyEvent.ALT_DOWN_MASK;
-        add(m, "Variable Inspector...", KeyStroke.getKeyStroke(KeyEvent.VK_I, mask), new Runnable() { public void run() { VariableInspectorDialog.open(); } });
-        add(m, "Visual Mapper...", KeyStroke.getKeyStroke(KeyEvent.VK_M, mask), new Runnable() { public void run() { VisualMapperFrame.open(); } });
-        add(m, "Compare JMX...", KeyStroke.getKeyStroke(KeyEvent.VK_D, mask), new Runnable() { public void run() { JmxCompareDialog.open(); } });
+        add(m, "Variable Inspector", KeyStroke.getKeyStroke(KeyEvent.VK_I, mask), new Runnable() { public void run() { VariableInspectorDialog.open(); } });
+        add(m, "Visual Mapper", KeyStroke.getKeyStroke(KeyEvent.VK_M, mask), new Runnable() { public void run() { VisualMapperFrame.open(); } });
+        add(m, "Compare JMX", KeyStroke.getKeyStroke(KeyEvent.VK_D, mask), new Runnable() { public void run() { JmxCompareDialog.open(); } });
         m.addSeparator();
         final JCheckBoxMenuItem darkGlassItem = new JCheckBoxMenuItem("Dark Liquid Glass",
                 LiquidGlassInstaller.isDarkGlassEnabled());
@@ -73,7 +79,7 @@ public class StudioMenu implements MenuCreator {
             public void run() {
                 Gui.info(Gui.frame(), "Studio JMeter Plugin 1.1.0\n\nRight-click any text field/body > Studio: Beautifier, Variables, JSON Path.\n"
                         + "Type ${ for variable auto-complete (Ctrl+Space also works).\n"
-                        + "Studio > Compare JMX... for smart correlation-aware JMX comparison & CSV export.\n"
+                        + "Studio > Compare JMX for smart correlation-aware JMX comparison & CSV export.\n"
                         + "Add > Listener > Studio Execution Mapper for the live execution map.");
             }
         });

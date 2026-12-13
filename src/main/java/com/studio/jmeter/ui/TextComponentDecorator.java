@@ -173,7 +173,7 @@ public final class TextComponentDecorator implements AWTEventListener {
             item(b, "Beautify " + scope + "   [" + active.label + "]", true, new Runnable() { public void run() { transform(c, Mode.BEAUTIFY, s, e, sel); } });
             JMenuItem compact = item(b, "Remove Extra Spaces (compact) " + scope, true, new Runnable() { public void run() { transform(c, Mode.COMPACT, s, e, sel); } });
             compact.setToolTipText("Removes indentation, line breaks and unnecessary spaces. The content itself is not changed.");
-            item(b, "Validate & Fix...", true, new Runnable() { public void run() { validate(c, s, e, sel); } });
+            item(b, "Validate & Fix", true, new Runnable() { public void run() { validate(c, s, e, sel); } });
         }
         JCheckBoxMenuItem wrap = new JCheckBoxMenuItem("Word Wrap", c instanceof JTextArea && ((JTextArea) c).getLineWrap());
         wrap.setEnabled(c instanceof JTextArea);
@@ -210,7 +210,7 @@ public final class TextComponentDecorator implements AWTEventListener {
                 ins.add(sm);
             }
             v.add(ins);
-            item(v, "Create variable...", true, new Runnable() {
+            item(v, "Create variable", true, new Runnable() {
                 public void run() {
                     if (sel) ParameterizeDialog.openFor(c, s, e, selText);
                     else ParameterizeDialog.openFor(c, caret, caret, "");
@@ -220,7 +220,7 @@ public final class TextComponentDecorator implements AWTEventListener {
             // ---- Correlation (request body / editable fields)
             JMenu cm = new JMenu("Correlation");
             m.add(cm);
-            item(cm, sel ? "Find & Create Correlation from selection..." : "Find & Create Correlation...  (select a value first)", sel,
+            item(cm, sel ? "Find & Create Correlation from selection" : "Find & Create Correlation  (select a value first)", sel,
                     new Runnable() { public void run() { CorrelationSupport.findAndCreateCorrelation(c, s, e, selText); } });
         } else {
             // ---- Correlation (response viewers)
@@ -231,7 +231,7 @@ public final class TextComponentDecorator implements AWTEventListener {
         }
 
         m.addSeparator();
-        item(m, "Variable Inspector...", true, new Runnable() { public void run() { VariableInspectorDialog.open(); } });
+        item(m, "Variable Inspector", true, new Runnable() { public void run() { VariableInspectorDialog.open(); } });
     }
 
     // ------------------------------------------------------------- operations

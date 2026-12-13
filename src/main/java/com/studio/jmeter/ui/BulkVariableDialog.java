@@ -97,8 +97,8 @@ public final class BulkVariableDialog extends JDialog {
         btns.add(btn("Create", new Runnable() { public void run() { create(); } }));
         btns.add(btn("Copy all expressions", new Runnable() { public void run() { Gui.copy(expressions()); } }));
         btns.add(btn("Replace values in editor", new Runnable() { public void run() { replaceInEditor(); } }));
-        btns.add(btn("Import CSV...", new Runnable() { public void run() { importCsv(); } }));
-        btns.add(btn("Export CSV...", new Runnable() { public void run() { exportCsv(); } }));
+        btns.add(btn("Import CSV", new Runnable() { public void run() { importCsv(); } }));
+        btns.add(btn("Export CSV", new Runnable() { public void run() { exportCsv(); } }));
         btns.add(btn("Close", new Runnable() { public void run() { dispose(); } }));
 
         JPanel root = new JPanel(new BorderLayout(8, 8));

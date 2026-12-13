@@ -85,15 +85,15 @@ public final class JmxCompareDialog extends JDialog {
     private final JRadioButton useOpenPlan = new JRadioButton("Loaded Plan", true);
     private final JRadioButton useBaselineFile = new JRadioButton("Enhanced File:", false);
     private final JTextField baselinePath = new JTextField(22);
-    private final JButton browseBaseline = StudioUi.secondaryButton("Browse...");
+    private final JButton browseBaseline = StudioUi.secondaryButton("Browse");
 
     private final JTextField recordedPath = new JTextField(24);
-    private final JButton browseRecorded = StudioUi.secondaryButton("Choose Recorded .jmx...");
+    private final JButton browseRecorded = StudioUi.secondaryButton("Choose Recorded .jmx");
     private final JLabel recordedFileSize = new JLabel("");
     private final JButton compareBtn = StudioUi.secondaryButton("Compare");
     private final JCheckBox hideMatchedChk = new JCheckBox("Hide matched (parameterized)", true);
     private final JCheckBox exportAddedOnlyChk = new JCheckBox("Export ADDED only", true);
-    private final JButton exportCsvBtn = StudioUi.primaryButton("Export CSV...");
+    private final JButton exportCsvBtn = StudioUi.primaryButton("Export CSV");
 
     private final JComboBox<String> tgFilter = new JComboBox<String>(new String[]{ALL_TG});
     private final JComboBox<String> txFilter = new JComboBox<String>(new String[]{ALL_TX});
@@ -386,8 +386,8 @@ public final class JmxCompareDialog extends JDialog {
         bottom.setOpaque(false);
         JPanel leftBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, StudioUi.GAP, 2));
         leftBtns.setOpaque(false);
-        leftBtns.add(btn("Import & Auto-Correlate Selected...", new Runnable() { public void run() { mergeSelected(false); } }));
-        leftBtns.add(btn("Import All Additions...", new Runnable() { public void run() { mergeSelected(true); } }));
+        leftBtns.add(btn("Import & Auto-Correlate Selected", new Runnable() { public void run() { mergeSelected(false); } }));
+        leftBtns.add(btn("Import All Additions", new Runnable() { public void run() { mergeSelected(true); } }));
 
         JPanel rightBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, StudioUi.GAP, 2));
         rightBtns.setOpaque(false);
