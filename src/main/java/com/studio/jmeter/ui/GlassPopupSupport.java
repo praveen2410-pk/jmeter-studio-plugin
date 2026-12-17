@@ -25,6 +25,7 @@ import javax.swing.JSeparator;
 import javax.swing.border.AbstractBorder;
 import javax.swing.border.Border;
 import javax.swing.plaf.BorderUIResource;
+import javax.swing.plaf.ColorUIResource;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.UIResource;
 import javax.swing.plaf.basic.BasicCheckBoxMenuItemUI;
@@ -50,7 +51,8 @@ public final class GlassPopupSupport {
     /** Applies Liquid Glass styling to a popup menu and its child items/separators. */
     public static void enhancePopupMenu(JPopupMenu pm) {
         if (pm == null) return;
-        pm.setBackground(GlassPalette.popupSurfaceBg());
+        Color bg = GlassPalette.popupSurfaceBg();
+        pm.setBackground(new ColorUIResource(bg));
         if (!(pm.getBorder() instanceof GlassPopupBorder)) {
             pm.setBorder(new GlassPopupBorder());
         }
@@ -59,10 +61,27 @@ public final class GlassPopupSupport {
                 installMenuUI((JMenuItem) ch);
             } else if (ch instanceof JSeparator) {
                 JSeparator sep = (JSeparator) ch;
-                sep.setForeground(new Color(255, 255, 255, 32));
-                sep.setBackground(GlassPalette.popupSurfaceBg());
+                sep.setForeground(new ColorUIResource(new Color(255, 255, 255, 32)));
+                sep.setBackground(new ColorUIResource(bg));
             }
         }
+    }
+
+    /** Restores native Swing popup/separator/menu styling after switching Look &amp; Feel. */
+    public static void uninstallPopupMenu(JPopupMenu pm) {
+        if (pm == null) return;
+        pm.setBackground(null);
+        if (pm.getBorder() instanceof GlassPopupBorder) pm.setBorder(null);
+        for (Component ch : pm.getComponents()) {
+            if (ch instanceof JMenuItem) {
+                uninstallMenuUI((JMenuItem) ch);
+            } else if (ch instanceof JSeparator) {
+                ch.setForeground(null);
+                ch.setBackground(null);
+                ((JSeparator) ch).updateUI();
+            }
+        }
+        pm.updateUI();
     }
 
     /** Clips undecorated heavyweight popup Windows to smooth 14px rounded corners. */
@@ -116,6 +135,10 @@ public final class GlassPopupSupport {
 
     public static void uninstallMenuUI(JMenuItem mi) {
         if (mi != null && isGlassMenuUI(mi.getUI())) {
+            mi.setForeground(null);
+            mi.setBackground(null);
+            mi.setBorderPainted(true);
+            restoreMenuItem(mi);
             mi.updateUI();
         }
     }
@@ -138,7 +161,7 @@ public final class GlassPopupSupport {
         mi.setBorder(topMenuBar
                 ? new BorderUIResource.EmptyBorderUIResource(4, 10, 4, 10)
                 : new BorderUIResource.EmptyBorderUIResource(5, 10, 5, 10));
-        mi.setForeground(GlassPalette.textFg());
+        mi.setForeground(new ColorUIResource(GlassPalette.textFg()));
     }
 
     private static void restoreMenuItem(JMenuItem mi) {
