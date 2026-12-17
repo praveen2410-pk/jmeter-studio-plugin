@@ -3,6 +3,7 @@ package com.studio.jmeter;
 import com.studio.jmeter.align.TreeAlignContextMenu;
 import com.studio.jmeter.compare.JmxCompareDialog;
 import com.studio.jmeter.mapper.VisualMapperFrame;
+import com.studio.jmeter.remote.RemoteManagerMenu;
 import com.studio.jmeter.sla.SlaHighlighterInstaller;
 import com.studio.jmeter.ui.Gui;
 import com.studio.jmeter.ui.LiquidGlassInstaller;
@@ -47,6 +48,7 @@ public class StudioMenu implements MenuCreator {
                 TreeAlignContextMenu.install();
                 SearchTreeEnhancer.install();
                 SlaHighlighterInstaller.install();
+                RemoteManagerMenu.install();
                 LiquidGlassInstaller.install();
             }
         });

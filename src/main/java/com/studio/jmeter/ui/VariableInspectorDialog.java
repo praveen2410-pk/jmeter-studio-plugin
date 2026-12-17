@@ -1,5 +1,6 @@
 package com.studio.jmeter.ui;
 
+import com.studio.jmeter.vars.FunctionVariables;
 import com.studio.jmeter.vars.Refactor;
 import com.studio.jmeter.vars.VariableIndex;
 import com.studio.jmeter.vars.VariableIndex.Def;
@@ -33,8 +34,10 @@ import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
@@ -56,7 +59,8 @@ import org.apache.jmeter.testelement.property.PropertyIterator;
 
 /**
  * Clean section-based JMX Variable Inspector:
- * All Variables, CSV Variables, Correlation Variables, Parameters, JMeter Properties, and Script Variables (view-only).
+ * All Variables, CSV Variables, Correlation Variables, Parameters, JMeter Properties,
+ * Script Variables (view-only), and Function Variables.
  */
 public final class VariableInspectorDialog extends JDialog {
     private static VariableInspectorDialog instance;
@@ -67,7 +71,8 @@ public final class VariableInspectorDialog extends JDialog {
         CORRELATION("Correlation Variables"),
         PARAMETERS("Parameters"),
         PROPERTIES("JMeter Properties"),
-        SCRIPTS("Script Variables");
+        SCRIPTS("Script Variables"),
+        FUNCTIONS("Function Variables");
 
         final String title;
         Section(String title) { this.title = title; }
@@ -88,9 +93,27 @@ public final class VariableInspectorDialog extends JDialog {
         final boolean isScript;
         final boolean isCsv;
         final boolean isUdv;
+        final String customExpressionOrig;
+        String customExpression;
+        final String defaultKey;
+        final boolean isBuiltIn;
 
         VarRow(Section primarySection, Source source, JMeterTreeNode node, String name, String value,
                 String sourceLabel, int usageCount, boolean defined, boolean isProperty, boolean isScript, boolean isCsv, boolean isUdv) {
+            this(primarySection, source, node, name, value, sourceLabel, usageCount, defined,
+                    isProperty, isScript, isCsv, isUdv, null, null, false);
+        }
+
+        VarRow(Section primarySection, Source source, JMeterTreeNode node, String name, String value,
+                String sourceLabel, int usageCount, boolean defined, boolean isProperty, boolean isScript, boolean isCsv, boolean isUdv,
+                String customExpression, boolean isBuiltIn) {
+            this(primarySection, source, node, name, value, sourceLabel, usageCount, defined,
+                    isProperty, isScript, isCsv, isUdv, name, customExpression, isBuiltIn);
+        }
+
+        VarRow(Section primarySection, Source source, JMeterTreeNode node, String name, String value,
+                String sourceLabel, int usageCount, boolean defined, boolean isProperty, boolean isScript, boolean isCsv, boolean isUdv,
+                String defaultKey, String customExpression, boolean isBuiltIn) {
             this.primarySection = primarySection;
             this.source = source;
             this.node = node;
@@ -105,13 +128,24 @@ public final class VariableInspectorDialog extends JDialog {
             this.isScript = isScript;
             this.isCsv = isCsv;
             this.isUdv = isUdv;
+            this.defaultKey = defaultKey;
+            this.customExpressionOrig = customExpression;
+            this.customExpression = customExpression;
+            this.isBuiltIn = isBuiltIn;
         }
 
         String expression() {
-            return "${" + name + "}";
+            return customExpression != null ? customExpression : "${" + name + "}";
+        }
+
+        boolean expressionChanged() {
+            String cur = expression();
+            String orig = customExpressionOrig != null ? customExpressionOrig : "${" + origName + "}";
+            return !cur.equals(orig);
         }
 
         String usageText() {
+            if (isBuiltIn) return usageCount == 0 ? "Built-in" : usageCount + "x";
             if (!defined && !isProperty) return "Undefined (" + usageCount + "x)";
             return usageCount == 0 ? "Unused" : usageCount + "x";
         }
@@ -130,6 +164,7 @@ public final class VariableInspectorDialog extends JDialog {
     }
 
     private final List<VarRow> allRows = new ArrayList<VarRow>();
+    private final List<FunctionVariables.Entry> builtInFunctions = new ArrayList<FunctionVariables.Entry>();
     private final JTabbedPane tabs = new JTabbedPane();
     private final JTextField filter = new JTextField(20);
     private final JCheckBox onlyUnused = new JCheckBox("Unused only");
@@ -175,11 +210,17 @@ public final class VariableInspectorDialog extends JDialog {
             tbl.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
             StudioUi.styleTable(tbl);
             tbl.setDefaultRenderer(Object.class, StudioUi.paddedCellRenderer());
-            tbl.getColumnModel().getColumn(0).setPreferredWidth(160);
-            tbl.getColumnModel().getColumn(1).setPreferredWidth(180);
-            tbl.getColumnModel().getColumn(2).setPreferredWidth(240);
-            tbl.getColumnModel().getColumn(3).setPreferredWidth(170);
-            tbl.getColumnModel().getColumn(4).setPreferredWidth(90);
+            if (sec == Section.FUNCTIONS) {
+                tbl.getColumnModel().getColumn(0).setPreferredWidth(180);
+                tbl.getColumnModel().getColumn(1).setPreferredWidth(360);
+                tbl.getColumnModel().getColumn(2).setPreferredWidth(320);
+            } else {
+                tbl.getColumnModel().getColumn(0).setPreferredWidth(160);
+                tbl.getColumnModel().getColumn(1).setPreferredWidth(180);
+                tbl.getColumnModel().getColumn(2).setPreferredWidth(240);
+                tbl.getColumnModel().getColumn(3).setPreferredWidth(170);
+                tbl.getColumnModel().getColumn(4).setPreferredWidth(90);
+            }
             tbl.addMouseListener(new MouseAdapter() {
                 @Override public void mouseClicked(MouseEvent e) {
                     if (e.getClickCount() == 2 && !editing) {
@@ -190,6 +231,8 @@ public final class VariableInspectorDialog extends JDialog {
                         }
                     }
                 }
+                @Override public void mousePressed(MouseEvent e) { maybeShowContextMenu(e, tbl, models[sec.ordinal()], sec); }
+                @Override public void mouseReleased(MouseEvent e) { maybeShowContextMenu(e, tbl, models[sec.ordinal()], sec); }
             });
             tables[i] = tbl;
             tabs.addTab(sec.title, StudioUi.smoothScroll(tbl));
@@ -298,6 +341,17 @@ public final class VariableInspectorDialog extends JDialog {
                     "", "Undefined reference", cnt, false, false, false, false, false));
         }
 
+        // Default built-in Function Variables (script JMX path, CSV data folder/file paths, time, date, 12-digit random, etc.)
+        builtInFunctions.clear();
+        builtInFunctions.addAll(FunctionVariables.discoverFromOpenPlan());
+        Map<String, Integer> fnUsage = FunctionVariables.countExpressionUsages(builtInFunctions);
+        for (FunctionVariables.Entry fe : builtInFunctions) {
+            int usage = fnUsage.get(fe.name) != null ? fnUsage.get(fe.name) : 0;
+            usage += countVarUsage(fe.name, refs);
+            allRows.add(new VarRow(Section.FUNCTIONS, Source.FUNCTION, null, fe.name, fe.value,
+                    fe.sourceLabel, usage, true, false, false, false, false, fe.defaultKey, fe.expression, true));
+        }
+
         applyFilters();
     }
 
@@ -329,6 +383,7 @@ public final class VariableInspectorDialog extends JDialog {
                 return Section.CORRELATION;
             case PROPERTY: return Section.PROPERTIES;
             case JSR223: return Section.SCRIPTS;
+            case FUNCTION: return Section.FUNCTIONS;
             default: return Section.PARAMETERS;
         }
     }
@@ -341,8 +396,9 @@ public final class VariableInspectorDialog extends JDialog {
             SectionTableModel m = models[sec.ordinal()];
             m.rows.clear();
             for (VarRow r : allRows) {
+                if (sec == Section.ALL && r.isBuiltIn) continue;
                 if (sec != Section.ALL && r.primarySection != sec) continue;
-                if (unusedOnly && !r.isUnused()) continue;
+                if (unusedOnly && sec != Section.FUNCTIONS && !r.isUnused()) continue;
                 if (!q.isEmpty()) {
                     boolean hit = r.name.toLowerCase().contains(q)
                             || r.expression().toLowerCase().contains(q)
@@ -358,34 +414,48 @@ public final class VariableInspectorDialog extends JDialog {
     }
 
     private void updateSectionUi() {
+        Section sec = activeSection();
         SectionTableModel m = activeModel();
-        int unusedCnt = 0;
-        for (VarRow r : m.rows) if (r.isUnused()) unusedCnt++;
-        summary.setText("  " + m.rows.size() + " variable(s)  |  " + unusedCnt + " unused");
+        if (sec == Section.FUNCTIONS) {
+            onlyUnused.setVisible(false);
+            summary.setText("  " + m.rows.size() + " function(s)");
+        } else {
+            onlyUnused.setVisible(true);
+            int unusedCnt = 0;
+            for (VarRow r : m.rows) if (r.isUnused()) unusedCnt++;
+            summary.setText("  " + m.rows.size() + " variable(s)  |  " + unusedCnt + " unused");
+        }
         updateButtons();
     }
 
     private void updateButtons() {
         Section sec = activeSection();
-        boolean isScripts = sec == Section.SCRIPTS;
+        boolean readOnlyEdit = sec == Section.SCRIPTS;
         boolean canAdd = sec != Section.ALL && sec != Section.SCRIPTS && !editing;
         addBtn.setEnabled(canAdd);
-        editBtn.setEnabled(!isScripts);
+        editBtn.setEnabled(!readOnlyEdit);
         editBtn.setText(editing ? "Cancel Edit" : "Edit");
-        saveBtn.setEnabled(editing && !isScripts);
-        if (isScripts) {
+        saveBtn.setEnabled(editing && !readOnlyEdit);
+        if (sec == Section.SCRIPTS) {
             editNotice.setText("Script variables are view-only  ");
         } else if (editing) {
-            editNotice.setText(sec == Section.CSV
-                    ? "Edit Name, Expression, or Column (e.g. Column 2), then click Save  "
-                    : "Edit Name or Expression (both stay in sync), then click Save  ");
+            if (sec == Section.FUNCTIONS) {
+                editNotice.setText("Edit Name or Function Expression, then click Save  ");
+            } else {
+                editNotice.setText(sec == Section.CSV
+                        ? "Edit Name, Expression, or Column (e.g. Column 2), then click Save  "
+                        : "Edit Name or Expression (both stay in sync), then click Save  ");
+            }
+        } else if (sec == Section.FUNCTIONS) {
+            editNotice.setText("Click Edit to customize Name/Function, Copy, or Add to plan  ");
         } else {
             editNotice.setText("Double-click any row to jump to element  ");
         }
     }
 
     private void setEditing(boolean on) {
-        if (on && activeSection() == Section.SCRIPTS) return;
+        Section sec = activeSection();
+        if (on && sec == Section.SCRIPTS) return;
         JTable tbl = activeTable();
         if (!on && tbl.isEditing() && tbl.getCellEditor() != null) {
             tbl.getCellEditor().cancelCellEditing();
@@ -395,6 +465,7 @@ public final class VariableInspectorDialog extends JDialog {
             for (VarRow r : allRows) {
                 r.name = r.origName;
                 r.value = r.origValue;
+                r.customExpression = r.customExpressionOrig;
             }
             activeModel().fireTableDataChanged();
         }
@@ -423,6 +494,9 @@ public final class VariableInspectorDialog extends JDialog {
                 break;
             case CORRELATION:
                 addCorrelationExtractor();
+                break;
+            case FUNCTIONS:
+                addFunctionVariable();
                 break;
             default:
                 break;
@@ -523,6 +597,208 @@ public final class VariableInspectorDialog extends JDialog {
         }
     }
 
+    private void addFunctionVariable() {
+        JTable tbl = activeTable();
+        SectionTableModel m = activeModel();
+        int[] sel = tbl.getSelectedRows();
+
+        // Batch add when multiple rows are selected in Function Variables
+        if (sel.length > 1) {
+            JComboBox<String> modeBox = new JComboBox<String>(new String[]{
+                    "Store JMeter expression (${__...})",
+                    "Store resolved path / current value"
+            });
+            JComboBox<VariableStore.Store> storeBox = new JComboBox<VariableStore.Store>(new VariableStore.Store[]{
+                    VariableStore.Store.USER_DEFINED, VariableStore.Store.PROPERTIES
+            });
+            JPanel p = new JPanel(new GridBagLayout());
+            GridBagConstraints g = new GridBagConstraints();
+            g.insets = new Insets(4, 4, 4, 4); g.anchor = GridBagConstraints.WEST; g.fill = GridBagConstraints.HORIZONTAL;
+            g.gridx = 0; g.gridy = 0; g.gridwidth = 2;
+            p.add(new JLabel("Add " + sel.length + " selected function variable(s) to the Test Plan:"), g);
+            g.gridwidth = 1; g.gridy = 1; p.add(new JLabel("Value to store:"), g);
+            g.gridx = 1; g.weightx = 1; p.add(modeBox, g);
+            g.gridx = 0; g.gridy = 2; g.weightx = 0; p.add(new JLabel("Store in:"), g);
+            g.gridx = 1; g.weightx = 1; p.add(storeBox, g);
+
+            if (JOptionPane.showConfirmDialog(this, p, "Add Function Variables",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+                return;
+            }
+            boolean useValue = modeBox.getSelectedIndex() == 1;
+            List<VariableStore.Var> list = new ArrayList<VariableStore.Var>();
+            for (int r : sel) {
+                VarRow row = m.rows.get(r);
+                VariableStore.Var v = new VariableStore.Var(row.name);
+                v.values.add(useValue ? row.value : row.expression());
+                list.add(v);
+            }
+            storeFunctionVars((VariableStore.Store) storeBox.getSelectedItem(), list);
+            return;
+        }
+
+        List<FunctionVariables.Entry> presets = builtInFunctions.isEmpty()
+                ? FunctionVariables.discoverFromOpenPlan()
+                : builtInFunctions;
+        if (presets.isEmpty()) return;
+
+        int initialIdx = 0;
+        if (sel.length == 1) {
+            VarRow selected = m.rows.get(sel[0]);
+            for (int i = 0; i < presets.size(); i++) {
+                if (presets.get(i).name.equals(selected.name)) {
+                    initialIdx = i;
+                    break;
+                }
+            }
+        }
+
+        String[] presetLabels = new String[presets.size()];
+        for (int i = 0; i < presets.size(); i++) {
+            FunctionVariables.Entry e = presets.get(i);
+            presetLabels[i] = e.name + "  (" + e.sourceLabel + ")";
+        }
+
+        final JComboBox<String> presetBox = new JComboBox<String>(presetLabels);
+        final JTextField nameField = new JTextField(26);
+        final JTextField exprField = new JTextField(32);
+        final JTextField valPreview = new JTextField(32);
+        valPreview.setEditable(false);
+        final JComboBox<String> modeBox = new JComboBox<String>(new String[]{
+                "Use Expression (${__...})",
+                "Use Resolved Value / Path"
+        });
+        final JComboBox<VariableStore.Store> storeBox = new JComboBox<VariableStore.Store>(new VariableStore.Store[]{
+                VariableStore.Store.USER_DEFINED, VariableStore.Store.PROPERTIES
+        });
+
+        final List<FunctionVariables.Entry> finalPresets = presets;
+        Runnable syncPreset = new Runnable() {
+            @Override public void run() {
+                FunctionVariables.Entry e = finalPresets.get(Math.max(0, presetBox.getSelectedIndex()));
+                nameField.setText(e.name);
+                exprField.setText(e.expression);
+                valPreview.setText(e.value);
+            }
+        };
+        presetBox.setSelectedIndex(initialIdx);
+        syncPreset.run();
+        presetBox.addActionListener(new ActionListener() {
+            @Override public void actionPerformed(ActionEvent e) { syncPreset.run(); }
+        });
+
+        JPanel p = new JPanel(new GridBagLayout());
+        GridBagConstraints g = new GridBagConstraints();
+        g.insets = new Insets(4, 4, 4, 4); g.anchor = GridBagConstraints.WEST; g.fill = GridBagConstraints.HORIZONTAL;
+        int row = 0;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Function preset:"), g);
+        g.gridx = 1; g.weightx = 1; p.add(presetBox, g); row++;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Variable name:"), g);
+        g.gridx = 1; g.weightx = 1; p.add(nameField, g); row++;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Expression:"), g);
+        g.gridx = 1; g.weightx = 1; p.add(exprField, g); row++;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Detected / Preview value:"), g);
+        g.gridx = 1; g.weightx = 1; p.add(valPreview, g); row++;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Value to store:"), g);
+        g.gridx = 1; g.weightx = 1; p.add(modeBox, g); row++;
+        g.gridx = 0; g.gridy = row; g.weightx = 0; p.add(new JLabel("Store in:"), g);
+        g.gridx = 1; g.weightx = 1; p.add(storeBox, g);
+
+        if (JOptionPane.showConfirmDialog(this, p, "Add Function Variable",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        String vn = nameField.getText().trim();
+        if (!vn.matches("[A-Za-z_0-9][A-Za-z_0-9.\\-]*")) {
+            Gui.error(this, "Invalid variable name. Use letters, digits, _ . -");
+            return;
+        }
+        String chosenVal = modeBox.getSelectedIndex() == 1 ? valPreview.getText() : exprField.getText().trim();
+        VariableStore.Var var = new VariableStore.Var(vn);
+        var.values.add(chosenVal);
+        List<VariableStore.Var> single = new ArrayList<VariableStore.Var>();
+        single.add(var);
+        storeFunctionVars((VariableStore.Store) storeBox.getSelectedItem(), single);
+    }
+
+    private void storeFunctionVars(VariableStore.Store store, List<VariableStore.Var> vars) {
+        try {
+            JMeterTreeNode anchor = VariableStore.anchor(null);
+            String msg = VariableStore.store(store, vars, false, anchor, anchor);
+            if (msg != null) {
+                load();
+                Gui.info(this, msg);
+            }
+        } catch (Exception ex) {
+            Gui.error(this, "Could not save function variable: " + ex.getMessage());
+        }
+    }
+
+    private void maybeShowContextMenu(MouseEvent e, final JTable tbl, final SectionTableModel m, final Section sec) {
+        if (!e.isPopupTrigger()) return;
+        int viewRow = tbl.rowAtPoint(e.getPoint());
+        if (viewRow >= 0 && !tbl.isRowSelected(viewRow)) {
+            tbl.setRowSelectionInterval(viewRow, viewRow);
+        }
+        final int[] sel = tbl.getSelectedRows();
+        if (sel.length == 0) return;
+
+        JPopupMenu menu = new JPopupMenu();
+        JMenuItem copyExpr = new JMenuItem("Copy Expression");
+        copyExpr.addActionListener(new ActionListener() {
+            @Override public void actionPerformed(ActionEvent ev) { copySelectedRows(m, sel, 1); }
+        });
+        menu.add(copyExpr);
+
+        JMenuItem copyVal = new JMenuItem("Copy Value / Path");
+        copyVal.addActionListener(new ActionListener() {
+            @Override public void actionPerformed(ActionEvent ev) { copySelectedRows(m, sel, 2); }
+        });
+        menu.add(copyVal);
+
+        JMenuItem copyName = new JMenuItem("Copy Name");
+        copyName.addActionListener(new ActionListener() {
+            @Override public void actionPerformed(ActionEvent ev) { copySelectedRows(m, sel, 0); }
+        });
+        menu.add(copyName);
+
+        if (sec == Section.FUNCTIONS) {
+            menu.addSeparator();
+            JMenuItem addToPlan = new JMenuItem("Add to User Defined Variables");
+            addToPlan.addActionListener(new ActionListener() {
+                @Override public void actionPerformed(ActionEvent ev) { addFunctionVariable(); }
+            });
+            menu.add(addToPlan);
+        }
+
+        final VarRow firstRow = m.rows.get(sel[0]);
+        if (firstRow.node != null) {
+            menu.addSeparator();
+            JMenuItem goTo = new JMenuItem("Go to Element in Tree");
+            goTo.addActionListener(new ActionListener() {
+                @Override public void actionPerformed(ActionEvent ev) { Gui.select(firstRow.node); }
+            });
+            menu.add(goTo);
+        }
+        menu.show(tbl, e.getX(), e.getY());
+    }
+
+    private void copySelectedRows(SectionTableModel m, int[] sel, int col) {
+        StringBuilder sb = new StringBuilder();
+        for (int r : sel) {
+            if (r < 0 || r >= m.rows.size()) continue;
+            VarRow row = m.rows.get(r);
+            if (sb.length() > 0) sb.append('\n');
+            if (col == 0) sb.append(row.name);
+            else if (col == 2) sb.append(row.value);
+            else sb.append(row.expression());
+        }
+        if (sb.length() > 0) {
+            Gui.copy(sb.toString());
+            Toast.show(this, "Copied " + sel.length + (col == 2 ? " value(s)" : col == 0 ? " name(s)" : " expression(s)"));
+        }
+    }
+
     private void copyCurrentSection() {
         JTable tbl = activeTable();
         SectionTableModel m = activeModel();
@@ -558,9 +834,16 @@ public final class VariableInspectorDialog extends JDialog {
         fc.setSelectedFile(new File(sec.title.toLowerCase().replaceAll("[^a-z0-9]+", "_") + ".csv"));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         try (FileWriter w = new FileWriter(fc.getSelectedFile())) {
-            w.write("Name,Expression,Value,Source,Usage\n");
-            for (VarRow r : m.rows) {
-                w.write(csv(r.name) + "," + csv(r.expression()) + "," + csv(r.value) + "," + csv(r.sourceLabel) + "," + csv(r.usageText()) + "\n");
+            if (sec == Section.FUNCTIONS) {
+                w.write("Name,Expression,Value\n");
+                for (VarRow r : m.rows) {
+                    w.write(csv(r.name) + "," + csv(r.expression()) + "," + csv(r.value) + "\n");
+                }
+            } else {
+                w.write("Name,Expression,Value,Source,Usage\n");
+                for (VarRow r : m.rows) {
+                    w.write(csv(r.name) + "," + csv(r.expression()) + "," + csv(r.value) + "," + csv(r.sourceLabel) + "," + csv(r.usageText()) + "\n");
+                }
             }
             Gui.info(this, "Exported " + m.rows.size() + " row(s) from '" + sec.title + "'.");
         } catch (IOException ex) {
@@ -573,11 +856,49 @@ public final class VariableInspectorDialog extends JDialog {
         if (tbl.isEditing() && tbl.getCellEditor() != null) {
             tbl.getCellEditor().stopCellEditing();
         }
+        Section sec = activeSection();
         SectionTableModel m = activeModel();
+
+        if (sec == Section.FUNCTIONS) {
+            for (VarRow r : m.rows) {
+                if (r.nameChanged() && !r.name.matches("[A-Za-z_0-9][A-Za-z_0-9.\\-]*")) {
+                    Gui.error(this, "Invalid variable name: '" + r.name + "'. Use letters, digits, _ . -");
+                    return;
+                }
+                if (r.expression().trim().isEmpty()) {
+                    Gui.error(this, "Function expression cannot be empty for '" + r.name + "'.");
+                    return;
+                }
+            }
+            int changes = 0;
+            for (VarRow r : m.rows) {
+                if (!r.nameChanged() && !r.expressionChanged()) continue;
+                if (r.isBuiltIn) {
+                    FunctionVariables.saveOverride(r.defaultKey, r.name, r.expression());
+                    changes++;
+                    if (r.nameChanged()) {
+                        Refactor.rename(r.origName, r.name, true, true);
+                    }
+                    if (r.expressionChanged() && r.customExpressionOrig != null && !r.customExpressionOrig.isEmpty()) {
+                        Refactor.replaceText(r.customExpressionOrig, r.expression());
+                    }
+                } else if (!r.isScript) {
+                    if (r.nameChanged()) changes += Refactor.rename(r.origName, r.name, true, true);
+                    if (r.expressionChanged() && r.customExpressionOrig != null) {
+                        changes += Refactor.replaceText(r.customExpressionOrig, r.expression());
+                    }
+                }
+            }
+            Gui.refreshAfterModel();
+            editing = false;
+            load();
+            Gui.info(this, changes > 0 ? "Saved " + changes + " function variable change(s)." : "No changes detected.");
+            return;
+        }
 
         // Validate edited names first
         for (VarRow r : m.rows) {
-            if (r.isScript) continue;
+            if (r.isScript || r.isBuiltIn) continue;
             if (r.nameChanged() && !r.name.matches("[A-Za-z_0-9][A-Za-z_0-9.\\-]*")) {
                 Gui.error(this, "Invalid variable name: '" + r.name + "'. Use letters, digits, _ . -");
                 return;
@@ -588,7 +909,7 @@ public final class VariableInspectorDialog extends JDialog {
         // 1. Apply renames (script + definitions + ${} references)
         Map<String, String> renamedMap = new LinkedHashMap<String, String>();
         for (VarRow r : m.rows) {
-            if (r.isScript || !r.nameChanged()) continue;
+            if (r.isScript || r.isBuiltIn || !r.nameChanged()) continue;
             if (r.isProperty) {
                 changes += Refactor.renameProperty(r.origName, r.name);
             } else {
@@ -735,10 +1056,15 @@ public final class VariableInspectorDialog extends JDialog {
     // ----------------------------------------------------------- table model
     private final class SectionTableModel extends AbstractTableModel {
         private final Section section;
-        private final String[] cols = {"Name", "Expression", "Value", "Source", "Usage"};
+        private final String[] cols;
         final List<VarRow> rows = new ArrayList<VarRow>();
 
-        SectionTableModel(Section section) { this.section = section; }
+        SectionTableModel(Section section) {
+            this.section = section;
+            this.cols = section == Section.FUNCTIONS
+                    ? new String[]{"Name", "Expression", "Value"}
+                    : new String[]{"Name", "Expression", "Value", "Source", "Usage"};
+        }
 
         @Override public int getRowCount() { return rows.size(); }
         @Override public int getColumnCount() { return cols.length; }
@@ -748,6 +1074,10 @@ public final class VariableInspectorDialog extends JDialog {
             if (!editing || section == Section.SCRIPTS) return false;
             VarRow row = rows.get(r);
             if (row.isScript) return false;
+            if (section == Section.FUNCTIONS) {
+                return c == 0 || c == 1; // Name and Function Expression editable
+            }
+            if (row.isBuiltIn) return false;
             if (c == 0 || c == 1) return true; // Name and Expression stay in two-way sync
             if (c == 2) return row.isCsv || row.isUdv; // CSV Column N or UDV Value editable
             return false;
@@ -766,6 +1096,22 @@ public final class VariableInspectorDialog extends JDialog {
 
         @Override public void setValueAt(Object val, int r, int c) {
             VarRow row = rows.get(r);
+            if (section == Section.FUNCTIONS) {
+                if (c == 0) {
+                    String clean = ParameterizeDialog.stripExpressionSyntax(val == null ? "" : val.toString());
+                    if (!clean.isEmpty()) {
+                        row.name = clean;
+                        fireTableCellUpdated(r, 0);
+                    }
+                } else if (c == 1) {
+                    String expr = val == null ? "" : val.toString().trim();
+                    if (!expr.isEmpty()) {
+                        row.customExpression = expr;
+                        fireTableCellUpdated(r, 1);
+                    }
+                }
+                return;
+            }
             if (c == 0 || c == 1) {
                 String clean = ParameterizeDialog.stripExpressionSyntax(val == null ? "" : val.toString());
                 if (!clean.isEmpty()) {

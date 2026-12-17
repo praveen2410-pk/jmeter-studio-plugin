@@ -2,6 +2,7 @@ package com.studio.jmeter.align;
 
 import com.studio.jmeter.ui.Gui;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,6 +76,95 @@ public final class NameAligner {
 
         public boolean isChanged() {
             return !originalName.equals(newName);
+        }
+    }
+
+    /** Combined rename plan for a Thread Group containing Transactions and/or Samplers. */
+    public static final class ThreadGroupPlan {
+        public final List<AlignRow> transactionRows;
+        public final List<AlignRow> samplerRows;
+        public final List<AlignRow> allRows;
+        public final int totalEntries;
+        public final int disabledEntries;
+
+        ThreadGroupPlan(List<AlignRow> transactionRows, List<AlignRow> samplerRows,
+                        int totalEntries, int disabledEntries) {
+            this.transactionRows = transactionRows;
+            this.samplerRows = samplerRows;
+            List<AlignRow> combined = new ArrayList<AlignRow>(transactionRows.size() + samplerRows.size());
+            combined.addAll(transactionRows);
+            combined.addAll(samplerRows);
+            this.allRows = combined;
+            this.totalEntries = totalEntries;
+            this.disabledEntries = disabledEntries;
+        }
+    }
+
+    /**
+     * Plans sequential name alignment for a Thread Group that may contain
+     * Transaction Controllers, Samplers inside transactions, and/or direct Samplers.
+     * Transactions are planned first; samplers inside each Transaction inherit the
+     * newly aligned parent Transaction name if a parent-prefix pattern is detected.
+     */
+    public static ThreadGroupPlan planThreadGroup(JMeterTreeNode tg) {
+        if (tg == null) {
+            return new ThreadGroupPlan(new ArrayList<AlignRow>(), new ArrayList<AlignRow>(), 0, 0);
+        }
+        List<NodeEntry> txEntries = new ArrayList<NodeEntry>();
+        collectTransactions(tg, tg, txEntries);
+
+        List<AlignRow> txRows;
+        Map<JMeterTreeNode, AlignRow> txRowByNode = new IdentityHashMap<JMeterTreeNode, AlignRow>();
+        if (!txEntries.isEmpty()) {
+            AlignPattern txPattern = AlignPattern.detectFrom(namesOf(txEntries));
+            txRows = planRenames(txEntries, txPattern);
+            for (AlignRow r : txRows) {
+                if (r.node != null) txRowByNode.put(r.node, r);
+            }
+        } else {
+            txRows = new ArrayList<AlignRow>();
+        }
+
+        List<NodeEntry> samplerEntries = new ArrayList<NodeEntry>();
+        collectSamplersInGroup(tg, tg, tg.getName(), true, txRowByNode, samplerEntries);
+
+        List<AlignRow> samplerRows;
+        if (!samplerEntries.isEmpty()) {
+            AlignPattern samplerPattern = AlignPattern.detectFrom(namesOf(samplerEntries));
+            samplerRows = planRenames(samplerEntries, samplerPattern);
+        } else {
+            samplerRows = new ArrayList<AlignRow>();
+        }
+
+        int disabled = 0;
+        for (NodeEntry e : txEntries) if (!e.enabled) disabled++;
+        for (NodeEntry e : samplerEntries) if (!e.enabled) disabled++;
+        return new ThreadGroupPlan(txRows, samplerRows, txEntries.size() + samplerEntries.size(), disabled);
+    }
+
+    private static List<String> namesOf(List<NodeEntry> entries) {
+        List<String> names = new ArrayList<String>(entries.size());
+        for (NodeEntry e : entries) names.add(e.originalName);
+        return names;
+    }
+
+    private static void collectSamplersInGroup(JMeterTreeNode node, JMeterTreeNode groupParent,
+                                               String groupName, boolean parentEnabled,
+                                               Map<JMeterTreeNode, AlignRow> txRowByNode,
+                                               List<NodeEntry> out) {
+        for (int i = 0; i < node.getChildCount(); i++) {
+            JMeterTreeNode child = (JMeterTreeNode) node.getChildAt(i);
+            TestElement el = child.getTestElement();
+            boolean childEnabled = child.isEnabled() && parentEnabled;
+            if (el instanceof TransactionController) {
+                AlignRow txRow = txRowByNode.get(child);
+                String nextGroupName = txRow != null ? txRow.newName : child.getName();
+                collectSamplersInGroup(child, child, nextGroupName, childEnabled, txRowByNode, out);
+            } else if (el instanceof Sampler) {
+                out.add(new NodeEntry(child, "Sampler", childEnabled, child.getName(), groupName, groupParent));
+            } else {
+                collectSamplersInGroup(child, groupParent, groupName, childEnabled, txRowByNode, out);
+            }
         }
     }
 

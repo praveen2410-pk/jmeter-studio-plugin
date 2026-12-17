@@ -6,6 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
+import org.apache.jmeter.control.TransactionController;
+import org.apache.jmeter.gui.tree.JMeterTreeNode;
+import org.apache.jmeter.samplers.AbstractSampler;
+import org.apache.jmeter.samplers.Entry;
+import org.apache.jmeter.samplers.SampleResult;
+import org.apache.jmeter.threads.ThreadGroup;
 import org.junit.jupiter.api.Test;
 
 class NameAlignerTest {
@@ -111,5 +117,91 @@ class NameAlignerTest {
         assertEquals("", pFallback.prefix);
         assertEquals(2, pFallback.padWidth);
         assertEquals("_", pFallback.separator);
+
+        AlignPattern pTwoLevel = AlignPattern.detectFrom(Arrays.asList("T01_01_Home", "T01_02_Login"));
+        assertTrue(pTwoLevel.includeParentPrefix);
+        assertEquals("", pTwoLevel.prefix);
+        assertEquals(2, pTwoLevel.padWidth);
+        assertEquals("_", pTwoLevel.separator);
+    }
+
+    private static JMeterTreeNode samplerNode(String name, boolean enabled) {
+        AbstractSampler s = new AbstractSampler() {
+            @Override public SampleResult sample(Entry e) { return null; }
+        };
+        s.setName(name);
+        s.setEnabled(enabled);
+        JMeterTreeNode n = new JMeterTreeNode(s, null);
+        n.setEnabled(enabled);
+        return n;
+    }
+
+    private static JMeterTreeNode txNode(String name, boolean enabled) {
+        TransactionController tx = new TransactionController();
+        tx.setName(name);
+        tx.setEnabled(enabled);
+        JMeterTreeNode n = new JMeterTreeNode(tx, null);
+        n.setEnabled(enabled);
+        return n;
+    }
+
+    @Test
+    void planThreadGroupAlignsBothTransactionsAndSamplersAndRespectsDisabled() {
+        ThreadGroup tg = new ThreadGroup();
+        tg.setName("TG_Main");
+        JMeterTreeNode tgNode = new JMeterTreeNode(tg, null);
+
+        JMeterTreeNode tx1 = txNode("T01_Home", true);
+        tx1.add(samplerNode("T01_01_Landing", true));
+        tx1.add(samplerNode("T01_02_Assets", true));
+
+        JMeterTreeNode txDisabled = txNode("T02_SkippedTx", false);
+        txDisabled.add(samplerNode("T02_01_Hidden", true)); // inside disabled TX -> skipped
+
+        JMeterTreeNode tx3 = txNode("T03_Login", true);
+        tx3.add(samplerNode("T03_01_GetToken", true));
+        tx3.add(samplerNode("T03_02_DisabledCall", false));
+        tx3.add(samplerNode("T03_03_PostLogin", true));
+
+        tgNode.add(tx1);
+        tgNode.add(txDisabled);
+        tgNode.add(tx3);
+        tgNode.add(samplerNode("StandalonePing", true));
+
+        NameAligner.ThreadGroupPlan plan = NameAligner.planThreadGroup(tgNode);
+
+        // Transactions: T01_Home (kept), T02_SkippedTx (skipped), T03_Login -> T02_Login
+        assertEquals(3, plan.transactionRows.size());
+        assertEquals("T01_Home", plan.transactionRows.get(0).newName);
+        assertFalse(plan.transactionRows.get(0).apply);
+        assertFalse(plan.transactionRows.get(1).apply);
+        assertEquals("T02_Login", plan.transactionRows.get(2).newName);
+        assertTrue(plan.transactionRows.get(2).apply);
+
+        // Samplers: tx1 unchanged; txDisabled child skipped; tx3 children re-aligned to T02_01_GetToken, T02_02_PostLogin; plus StandalonePing -> 01_StandalonePing
+        assertEquals(7, plan.samplerRows.size());
+        assertEquals("T01_01_Landing", plan.samplerRows.get(0).newName);
+        assertEquals("T01_02_Assets", plan.samplerRows.get(1).newName);
+        assertFalse(plan.samplerRows.get(2).apply); // inside disabled tx
+        assertEquals("T02_01_GetToken", plan.samplerRows.get(3).newName);
+        assertFalse(plan.samplerRows.get(4).apply); // disabled sampler
+        assertEquals("T02_02_PostLogin", plan.samplerRows.get(5).newName);
+        assertEquals("01_StandalonePing", plan.samplerRows.get(6).newName);
+    }
+
+    @Test
+    void planThreadGroupAlignsDirectSamplersWhenNoTransactionsExist() {
+        ThreadGroup tg = new ThreadGroup();
+        tg.setName("TG_SamplersOnly");
+        JMeterTreeNode tgNode = new JMeterTreeNode(tg, null);
+
+        tgNode.add(samplerNode("OpenHome", true));
+        tgNode.add(samplerNode("PostLogin", true));
+
+        NameAligner.ThreadGroupPlan plan = NameAligner.planThreadGroup(tgNode);
+        assertTrue(plan.transactionRows.isEmpty());
+        assertEquals(2, plan.samplerRows.size());
+        assertEquals("01_OpenHome", plan.samplerRows.get(0).newName);
+        assertEquals("02_PostLogin", plan.samplerRows.get(1).newName);
     }
 }
