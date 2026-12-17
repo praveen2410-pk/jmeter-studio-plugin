@@ -88,7 +88,7 @@ public final class RemoteSystemManagerDialog extends JDialog {
         root.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
         JPanel top = new JPanel(new BorderLayout(8, 0));
-        top.add(new JLabel("Remote Hosts (double-click IP or Port to edit)"), BorderLayout.WEST);
+        top.add(new JLabel("Master: " + RemoteHostStore.localMasterIp() + "  (double-click IP or Port to edit)"), BorderLayout.WEST);
         top.add(statusLabel, BorderLayout.EAST);
 
         table.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);

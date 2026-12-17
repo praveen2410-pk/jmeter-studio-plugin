@@ -2,11 +2,15 @@ package com.studio.jmeter.remote;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.Inet4Address;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -104,6 +108,38 @@ public final class RemoteHostStore {
             return JMeterUtils.getPropDefault("server_port", DEFAULT_RMI_PORT);
         } catch (Exception ignore) {
             return DEFAULT_RMI_PORT;
+        }
+    }
+
+    /** Returns this Master machine's active IPv4 address (preferring the slave subnet if matched). */
+    public static String localMasterIp() {
+        List<String> slaves = loadHosts();
+        String firstSlave = slaves.isEmpty() ? "" : parseHostPort(slaves.get(0), DEFAULT_RMI_PORT).host;
+        int dot2 = firstSlave.indexOf('.', firstSlave.indexOf('.') + 1);
+        String subnetPrefix = dot2 > 0 ? firstSlave.substring(0, dot2 + 1) : "";
+
+        String firstNonLoopback = null;
+        try {
+            Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+            while (ifaces != null && ifaces.hasMoreElements()) {
+                NetworkInterface nif = ifaces.nextElement();
+                if (!nif.isUp() || nif.isLoopback() || nif.isVirtual()) continue;
+                Enumeration<InetAddress> addrs = nif.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    InetAddress a = addrs.nextElement();
+                    if (a instanceof Inet4Address && !a.isLoopbackAddress()) {
+                        String ip = a.getHostAddress();
+                        if (!subnetPrefix.isEmpty() && ip.startsWith(subnetPrefix)) return ip;
+                        if (firstNonLoopback == null) firstNonLoopback = ip;
+                    }
+                }
+            }
+        } catch (Exception ignore) { }
+        if (firstNonLoopback != null) return firstNonLoopback;
+        try {
+            return InetAddress.getLocalHost().getHostAddress();
+        } catch (Exception ex) {
+            return "127.0.0.1";
         }
     }
 
