@@ -9,6 +9,7 @@ import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.AWTEventListener;
 import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseEvent;
@@ -21,6 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.prefs.Preferences;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -118,6 +120,9 @@ public final class LiquidGlassInstaller implements AWTEventListener {
         SwingUtilities.invokeLater(new Runnable() {
             @Override public void run() {
                 if (GuiPackage.getInstance() == null) return;
+                if (GuiPackage.getInstance().getMainFrame() != null) {
+                    installLookAndFeelMenuItem(GuiPackage.getInstance().getMainFrame().getJMenuBar());
+                }
                 if (isDarkGlassEnabled()) {
                     if (isLegacyMetalLaf() || !GlassPalette.isDarkTheme()) {
                         applyTheme(true, null, false);
@@ -130,6 +135,49 @@ public final class LiquidGlassInstaller implements AWTEventListener {
                 }
             }
         });
+    }
+
+    static boolean installLookAndFeelMenuItem(JMenuBar menuBar) {
+        if (menuBar == null) return false;
+        JMenu lafMenu = findLookAndFeelMenu(menuBar);
+        if (lafMenu == null) return false;
+        if (Boolean.TRUE.equals(lafMenu.getClientProperty("studio.darkGlass.injected"))) return true;
+        lafMenu.putClientProperty("studio.darkGlass.injected", Boolean.TRUE);
+
+        final JCheckBoxMenuItem item = new JCheckBoxMenuItem("Dark Liquid Glass", isDarkGlassEnabled());
+        item.addActionListener(new ActionListener() {
+            @Override public void actionPerformed(ActionEvent e) {
+                setDarkGlassEnabled(item.isSelected(), item);
+            }
+        });
+        addStateChangeListener(new Runnable() {
+            @Override public void run() { item.setSelected(isDarkGlassEnabled()); }
+        });
+        lafMenu.addMenuListener(new javax.swing.event.MenuListener() {
+            @Override public void menuSelected(javax.swing.event.MenuEvent e) { item.setSelected(isDarkGlassEnabled()); }
+            @Override public void menuDeselected(javax.swing.event.MenuEvent e) { }
+            @Override public void menuCanceled(javax.swing.event.MenuEvent e) { }
+        });
+        lafMenu.addSeparator();
+        lafMenu.add(item);
+        return true;
+    }
+
+    private static JMenu findLookAndFeelMenu(JMenuBar menuBar) {
+        for (int i = 0; i < menuBar.getMenuCount(); i++) {
+            JMenu m = menuBar.getMenu(i);
+            if (m == null || m.getText() == null) continue;
+            String t = m.getText().trim().toLowerCase();
+            if (t.equals("options") || t.contains("option")) {
+                for (Component c : m.getMenuComponents()) {
+                    if (c instanceof JMenu && ((JMenu) c).getText() != null) {
+                        String sub = ((JMenu) c).getText().trim().toLowerCase();
+                        if (sub.contains("look") && sub.contains("feel")) return (JMenu) c;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     private static boolean isLegacyMetalLaf() {
