@@ -147,4 +147,47 @@ class TamilLanguageMenuTest {
         }
         assertFalse(bundle.getString("open").endsWith("..."));
     }
+
+    @Test
+    void switchesUnmodifiedDefaultElementNamesCleanlyBothWaysWhilePreservingCustomNames() {
+        Locale ta = new Locale("ta");
+        Locale en = Locale.ENGLISH;
+        ResourceBundle taBundle = ResourceBundle.getBundle("org.apache.jmeter.resources.messages", ta);
+        String tamilThreadGroup = taBundle.getString("threadgroup");
+
+        // Tamil -> English reverts unmodified default name back to English
+        assertEquals(
+                "Thread Group",
+                TamilLanguageMenu.resolveUpdatedDefaultName(
+                        tamilThreadGroup,
+                        "threadgroup",
+                        "Thread Group",
+                        ta,
+                        en
+                )
+        );
+
+        // English -> Tamil translates unmodified default name to Tamil
+        assertEquals(
+                tamilThreadGroup,
+                TamilLanguageMenu.resolveUpdatedDefaultName(
+                        "Thread Group",
+                        "threadgroup",
+                        tamilThreadGroup,
+                        en,
+                        ta
+                )
+        );
+
+        // User-customized element names must never be overwritten
+        assertNull(
+                TamilLanguageMenu.resolveUpdatedDefaultName(
+                        "Order_Flow_TG",
+                        "threadgroup",
+                        "Thread Group",
+                        ta,
+                        en
+                )
+        );
+    }
 }

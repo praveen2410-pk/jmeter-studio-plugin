@@ -10,15 +10,21 @@ import java.beans.PropertyChangeListener;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.MissingResourceException;
+import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.WeakHashMap;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JTabbedPane;
+import javax.swing.JTable;
+import javax.swing.JTree;
 import javax.swing.MenuElement;
 import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
@@ -30,22 +36,28 @@ import javax.swing.border.TitledBorder;
 import javax.swing.plaf.FontUIResource;
 import javax.swing.plaf.UIResource;
 import org.apache.jmeter.gui.GuiPackage;
+import org.apache.jmeter.gui.JMeterGUIComponent;
 import org.apache.jmeter.gui.action.ActionNames;
 import org.apache.jmeter.gui.action.ActionRouter;
+import org.apache.jmeter.gui.tree.JMeterTreeModel;
+import org.apache.jmeter.gui.tree.JMeterTreeNode;
+import org.apache.jmeter.testelement.TestElement;
 import org.apache.jmeter.util.JMeterUtils;
 import org.apache.jmeter.util.LocaleChangeEvent;
 import org.apache.jmeter.util.LocaleChangeListener;
 
 /**
  * Adds "தமிழ் (Tamil)" ("ta" locale) into JMeter's Options > Choose Language menu
- * backed by {@code org/apache/jmeter/resources/messages_ta.properties}, and ensures
- * Swing uses a Tamil-capable font (e.g. Nirmala UI on Windows) so glyphs render cleanly.
+ * backed by {@code org/apache/jmeter/resources/messages_ta.properties}, ensures
+ * Swing uses a Tamil-capable font (e.g. Nirmala UI on Windows), and cleanly
+ * updates unmodified default element names when switching between languages.
  */
 public final class TamilLanguageMenu {
     static final String TAMIL_LOCALE_CODE = "ta";
     static final String TAMIL_MENU_LABEL = "\u0BA4\u0BAE\u0BBF\u0BB4\u0BCD (Tamil)";
     static final String TAMIL_SAMPLE = "\u0BA4\u0BAE\u0BBF\u0BB4\u0BCD";
 
+    private static final String MESSAGES_BUNDLE = "org.apache.jmeter.resources.messages";
     private static final String[] PREFERRED_TAMIL_FONTS = {
         "Nirmala UI",
         "Nirmala Text",
@@ -65,13 +77,16 @@ public final class TamilLanguageMenu {
 
     private static boolean listenersRegistered;
     private static boolean fontsOverriddenForTamil;
+    private static Locale lastSyncedTreeLocale;
     private static volatile String cachedTamilFontFamily;
     private static volatile boolean tamilFontSearched;
 
     private TamilLanguageMenu() { }
 
     public static synchronized void install() {
-        syncLocaleFonts(true);
+        Locale current = safeCurrentLocale();
+        lastSyncedTreeLocale = current;
+        syncFontsForLocale(current, true);
         GuiPackage gp = GuiPackage.getInstance();
         if (gp != null && gp.getMainFrame() != null) {
             installIntoMenuBar(gp.getMainFrame().getJMenuBar());
@@ -119,22 +134,148 @@ public final class TamilLanguageMenu {
 
     private static void handleLocaleChanged(final Locale targetLocale) {
         if (SwingUtilities.isEventDispatchThread()) {
-            syncFontsForLocale(targetLocale, false);
+            syncFontsForLocale(targetLocale != null ? targetLocale : safeCurrentLocale(), false);
         }
         SwingUtilities.invokeLater(new Runnable() {
             @Override public void run() {
-                syncFontsForLocale(safeCurrentLocale(), true);
-                GuiPackage gp = GuiPackage.getInstance();
-                if (gp != null && gp.getMainFrame() != null) {
-                    JMenuBar mb = gp.getMainFrame().getJMenuBar();
-                    installIntoMenuBar(mb);
-                    if (mb != null) {
-                        mb.revalidate();
-                        mb.repaint();
-                    }
-                }
+                runPostLocaleChangeRefresh(safeCurrentLocale());
             }
         });
+    }
+
+    private static synchronized void runPostLocaleChangeRefresh(Locale currentLocale) {
+        Locale prevLocale = lastSyncedTreeLocale;
+        boolean transitioned = prevLocale == null || !sameLocale(prevLocale, currentLocale);
+        if (transitioned) {
+            lastSyncedTreeLocale = currentLocale;
+            updateUnmodifiedTreeElementNames(prevLocale, currentLocale);
+        }
+
+        syncFontsForLocale(currentLocale, true);
+        GuiPackage gp = GuiPackage.getInstance();
+        if (gp != null && gp.getMainFrame() != null) {
+            JMenuBar mb = gp.getMainFrame().getJMenuBar();
+            installIntoMenuBar(mb);
+            if (mb != null) {
+                mb.revalidate();
+                mb.repaint();
+            }
+        }
+    }
+
+    private static void updateUnmodifiedTreeElementNames(Locale prevLocale, Locale newLocale) {
+        GuiPackage gp = GuiPackage.getInstance();
+        if (gp == null || gp.getTreeModel() == null) return;
+        JMeterTreeModel treeModel = gp.getTreeModel();
+        Object rootObj = treeModel.getRoot();
+        if (!(rootObj instanceof JMeterTreeNode)) return;
+
+        boolean wasDirty = gp.isDirty();
+        boolean anyRenamed = renameNodeRecursive(
+                gp,
+                treeModel,
+                (JMeterTreeNode) rootObj,
+                prevLocale,
+                newLocale
+        );
+        if (anyRenamed) {
+            try {
+                gp.refreshCurrentGui();
+            } catch (Throwable ignore) {
+            }
+            gp.setDirty(wasDirty);
+            if (gp.getMainFrame() != null && gp.getMainFrame().getTree() != null) {
+                gp.getMainFrame().getTree().revalidate();
+                gp.getMainFrame().getTree().repaint();
+            }
+        }
+    }
+
+    private static boolean renameNodeRecursive(
+            GuiPackage gp,
+            JMeterTreeModel treeModel,
+            JMeterTreeNode node,
+            Locale prevLocale,
+            Locale newLocale) {
+        boolean anyRenamed = false;
+        TestElement te = node.getTestElement();
+        if (te != null) {
+            try {
+                JMeterGUIComponent gui = gp.getGui(te);
+                if (gui != null) {
+                    String updated = resolveUpdatedDefaultName(
+                            te.getName(),
+                            gui.getLabelResource(),
+                            gui.getStaticLabel(),
+                            prevLocale,
+                            newLocale
+                    );
+                    if (updated != null && !updated.equals(te.getName())) {
+                        te.setName(updated);
+                        treeModel.nodeChanged(node);
+                        anyRenamed = true;
+                    }
+                }
+            } catch (Throwable ignore) {
+            }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            Object child = node.getChildAt(i);
+            if (child instanceof JMeterTreeNode) {
+                if (renameNodeRecursive(gp, treeModel, (JMeterTreeNode) child, prevLocale, newLocale)) {
+                    anyRenamed = true;
+                }
+            }
+        }
+        return anyRenamed;
+    }
+
+    /**
+     * Returns {@code newStaticLabel} only when {@code currentName} matches an unmodified default
+     * label for {@code labelResource} in one of the previous/English/Tamil resource bundles,
+     * leaving user-customized element names untouched.
+     */
+    static String resolveUpdatedDefaultName(
+            String currentName,
+            String labelResource,
+            String newStaticLabel,
+            Locale prevLocale,
+            Locale newLocale) {
+        if (currentName == null || labelResource == null || newStaticLabel == null) return null;
+        if (currentName.equals(newStaticLabel)) return null;
+
+        Set<Locale> candidates = new LinkedHashSet<Locale>();
+        if (prevLocale != null) candidates.add(prevLocale);
+        candidates.add(Locale.ROOT);
+        candidates.add(Locale.ENGLISH);
+        candidates.add(new Locale(TAMIL_LOCALE_CODE));
+        if (newLocale != null) candidates.add(newLocale);
+
+        for (Locale candidate : candidates) {
+            String candidateLabel = getBundleLabel(candidate, labelResource);
+            if (candidateLabel != null && currentName.equals(candidateLabel)) {
+                return newStaticLabel;
+            }
+        }
+        return null;
+    }
+
+    private static String getBundleLabel(Locale locale, String key) {
+        try {
+            ResourceBundle bundle = ResourceBundle.getBundle(MESSAGES_BUNDLE, locale);
+            if (bundle.containsKey(key)) {
+                return bundle.getString(key);
+            }
+        } catch (MissingResourceException ignore) {
+        }
+        return null;
+    }
+
+    private static boolean sameLocale(Locale a, Locale b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        return a.getLanguage().equalsIgnoreCase(b.getLanguage())
+                && a.getCountry().equalsIgnoreCase(b.getCountry());
     }
 
     private static synchronized void onLookAndFeelChanged() {
@@ -294,15 +435,21 @@ public final class TamilLanguageMenu {
 
     private static void applyTamilFontFallbackTree(Component component, String tamilFamily) {
         if (component == null) return;
-        Font font = component.getFont();
-        if (font != null && !canDisplayTamil(font)) {
-            if (!SAVED_COMPONENT_FONTS.containsKey(component)) {
-                SAVED_COMPONENT_FONTS.put(component, font);
-            }
-            component.setFont(withFontFamily(font, tamilFamily, font instanceof UIResource));
-        }
+        patchSingleComponentFont(component, tamilFamily);
         if (component instanceof JComponent) {
             applyTamilFontFallbackBorder(((JComponent) component).getBorder(), tamilFamily);
+        }
+        if (component instanceof JTree) {
+            Object renderer = ((JTree) component).getCellRenderer();
+            if (renderer instanceof Component) {
+                patchSingleComponentFont((Component) renderer, tamilFamily);
+            }
+        }
+        if (component instanceof JTable) {
+            JTable table = (JTable) component;
+            if (table.getTableHeader() != null) {
+                patchSingleComponentFont(table.getTableHeader(), tamilFamily);
+            }
         }
         if (component instanceof JMenu) {
             JMenu menu = (JMenu) component;
@@ -320,6 +467,16 @@ public final class TamilLanguageMenu {
             for (Component child : ((Container) component).getComponents()) {
                 applyTamilFontFallbackTree(child, tamilFamily);
             }
+        }
+    }
+
+    private static void patchSingleComponentFont(Component component, String tamilFamily) {
+        Font font = component.getFont();
+        if (font != null && !canDisplayTamil(font)) {
+            if (!SAVED_COMPONENT_FONTS.containsKey(component)) {
+                SAVED_COMPONENT_FONTS.put(component, font);
+            }
+            component.setFont(withFontFamily(font, tamilFamily, font instanceof UIResource));
         }
     }
 
