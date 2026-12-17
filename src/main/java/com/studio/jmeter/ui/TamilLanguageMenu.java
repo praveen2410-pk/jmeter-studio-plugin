@@ -18,10 +18,13 @@ import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.WeakHashMap;
+import javax.swing.ButtonGroup;
+import javax.swing.DefaultButtonModel;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
+import javax.swing.JRadioButtonMenuItem;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTree;
@@ -302,23 +305,41 @@ public final class TamilLanguageMenu {
 
         JMenuItem existing = findTamilItem(langMenu);
         if (existing != null) {
+            attachToLanguageButtonGroup(langMenu, existing);
             configureTamilMenuItem(existing);
             langMenu.putClientProperty(INJECTED_KEY, Boolean.TRUE);
             return true;
         }
 
-        JMenuItem tamil = new JMenuItem(TAMIL_MENU_LABEL);
+        JRadioButtonMenuItem tamil = new JRadioButtonMenuItem(TAMIL_MENU_LABEL);
         tamil.setName(TAMIL_LOCALE_CODE);
         tamil.setActionCommand(ActionNames.CHANGE_LANGUAGE);
         tamil.addActionListener(ActionRouter.getInstance());
+        attachToLanguageButtonGroup(langMenu, tamil);
         configureTamilMenuItem(tamil);
         langMenu.add(tamil);
         langMenu.putClientProperty(INJECTED_KEY, Boolean.TRUE);
         return true;
     }
 
+    private static void attachToLanguageButtonGroup(JMenu langMenu, JMenuItem tamilItem) {
+        if (langMenu == null || tamilItem == null) return;
+        for (int i = 0; i < langMenu.getItemCount(); i++) {
+            JMenuItem sibling = langMenu.getItem(i);
+            if (sibling != null && sibling != tamilItem
+                    && sibling.getModel() instanceof DefaultButtonModel) {
+                ButtonGroup group = ((DefaultButtonModel) sibling.getModel()).getGroup();
+                if (group != null) {
+                    group.add(tamilItem);
+                    return;
+                }
+            }
+        }
+    }
+
     private static void configureTamilMenuItem(JMenuItem item) {
         item.setText(TAMIL_MENU_LABEL);
+        item.setSelected(isTamilLocale(safeCurrentLocale()));
         ensureComponentCanDisplayTamil(item);
     }
 

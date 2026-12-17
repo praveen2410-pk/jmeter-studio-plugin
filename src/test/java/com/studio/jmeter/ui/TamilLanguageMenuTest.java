@@ -3,9 +3,11 @@ package com.studio.jmeter.ui;
 import org.apache.jmeter.gui.action.ActionNames;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.ButtonGroup;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
+import javax.swing.JRadioButtonMenuItem;
 import javax.swing.LookAndFeel;
 import javax.swing.UIDefaults;
 import javax.swing.UIManager;
@@ -28,8 +30,13 @@ class TamilLanguageMenuTest {
 
         JMenu chooseLanguage = new JMenu("Choose Language");
         chooseLanguage.setName("choose_language");
-        chooseLanguage.add(new JMenuItem("English"));
-        chooseLanguage.add(new JMenuItem("French"));
+        ButtonGroup group = new ButtonGroup();
+        JRadioButtonMenuItem english = new JRadioButtonMenuItem("English", true);
+        JRadioButtonMenuItem french = new JRadioButtonMenuItem("French");
+        group.add(english);
+        group.add(french);
+        chooseLanguage.add(english);
+        chooseLanguage.add(french);
 
         optionsMenu.add(chooseLanguage);
         menuBar.add(optionsMenu);
@@ -49,8 +56,13 @@ class TamilLanguageMenuTest {
 
         assertEquals(1, tamilCount);
         assertNotNull(tamilItem);
+        assertTrue(tamilItem instanceof JRadioButtonMenuItem);
         assertEquals(ActionNames.CHANGE_LANGUAGE, tamilItem.getActionCommand());
         assertTrue(tamilItem.getText().contains("Tamil"));
+
+        tamilItem.setSelected(true);
+        assertTrue(tamilItem.isSelected());
+        assertFalse(english.isSelected());
 
         String tamilFont = TamilLanguageMenu.resolveTamilFontFamily();
         if (tamilFont != null) {
