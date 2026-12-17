@@ -1,5 +1,6 @@
 package com.studio.jmeter;
 
+import com.studio.jmeter.align.TransactionSamplerPrefixer;
 import com.studio.jmeter.align.TreeAlignContextMenu;
 import com.studio.jmeter.compare.JmxCompareDialog;
 import com.studio.jmeter.mapper.VisualMapperFrame;
@@ -48,6 +49,7 @@ public class StudioMenu implements MenuCreator {
             public void run() {
                 TextComponentDecorator.install();
                 TreeAlignContextMenu.install();
+                TransactionSamplerPrefixer.install();
                 SearchTreeEnhancer.install();
                 SlaHighlighterInstaller.install();
                 RemoteManagerMenu.install();
