@@ -35,9 +35,13 @@ public class StudioMenu implements MenuCreator {
         return new JMenu[]{menu};
     }
 
-    @Override public boolean localeChanged(MenuElement m) { return false; }
+    @Override public boolean localeChanged(MenuElement m) {
+        return TamilLanguageMenu.handleMenuElementLocaleChanged(m);
+    }
 
-    @Override public void localeChanged() { }
+    @Override public void localeChanged() {
+        TamilLanguageMenu.onLocaleChanged();
+    }
 
     private JMenu build() {
         javax.swing.SwingUtilities.invokeLater(new Runnable() {
