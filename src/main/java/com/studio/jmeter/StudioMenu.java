@@ -8,6 +8,7 @@ import com.studio.jmeter.sla.SlaHighlighterInstaller;
 import com.studio.jmeter.ui.Gui;
 import com.studio.jmeter.ui.LiquidGlassInstaller;
 import com.studio.jmeter.ui.SearchTreeEnhancer;
+import com.studio.jmeter.ui.TamilLanguageMenu;
 import com.studio.jmeter.ui.TextComponentDecorator;
 import com.studio.jmeter.ui.VariableInspectorDialog;
 import java.awt.Toolkit;
@@ -46,6 +47,7 @@ public class StudioMenu implements MenuCreator {
                 SearchTreeEnhancer.install();
                 SlaHighlighterInstaller.install();
                 RemoteManagerMenu.install();
+                TamilLanguageMenu.install();
                 LiquidGlassInstaller.install();
             }
         });
