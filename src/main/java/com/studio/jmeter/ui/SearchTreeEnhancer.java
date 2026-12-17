@@ -19,6 +19,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import javax.swing.AbstractButton;
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
@@ -34,6 +35,7 @@ import org.apache.jmeter.gui.tree.JMeterTreeModel;
 import org.apache.jmeter.gui.tree.JMeterTreeNode;
 import org.apache.jmeter.samplers.Sampler;
 import org.apache.jmeter.testelement.TestElement;
+import org.apache.jorphan.gui.JFactory;
 
 /**
  * Enhances JMeter's built-in Ctrl+F Search &amp; Replace dialog ({@link SearchTreeDialog})
@@ -102,8 +104,10 @@ public final class SearchTreeEnhancer implements AWTEventListener {
 
         if (searchTF == null || replaceTF == null || isCaseSensitiveCB == null) return;
 
-        final JCheckBox samplerNamesCB = new JCheckBox("Search Sampler Names", false);
-        final JCheckBox transactionNamesCB = new JCheckBox("Search Transaction Names", false);
+        final JCheckBox samplerNamesCB = JFactory.small(new JCheckBox("Samplers", false));
+        final JCheckBox transactionNamesCB = JFactory.small(new JCheckBox("Transactions", false));
+        samplerNamesCB.setToolTipText("Search and replace in Sampler names");
+        transactionNamesCB.setToolTipText("Search and replace in Transaction Controller names");
         samplerNamesCB.setOpaque(false);
         transactionNamesCB.setOpaque(false);
 
@@ -111,9 +115,7 @@ public final class SearchTreeEnhancer implements AWTEventListener {
         injectCheckboxesRow(isCaseSensitiveCB, samplerNamesCB, transactionNamesCB);
         dlg.pack();
         Dimension packed = dlg.getSize();
-        if (originalSize.width > 0) {
-            dlg.setSize(originalSize.width, packed.height);
-        }
+        dlg.setSize(Math.max(originalSize.width, packed.width), packed.height);
 
         final NameSearchController controller = new NameSearchController(
                 searchTF, replaceTF, isRegexpCB, isCaseSensitiveCB, statusLabel,
@@ -157,7 +159,8 @@ public final class SearchTreeEnhancer implements AWTEventListener {
         if (cbParent == null) return;
         Container grandParent = cbParent.getParent();
 
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
+        row.setBorder(BorderFactory.createTitledBorder("Search In"));
         row.setOpaque(false);
         row.add(samplerCB);
         row.add(txCB);
@@ -172,8 +175,8 @@ public final class SearchTreeEnhancer implements AWTEventListener {
                     ? grandParent.getLayout().getClass().getName()
                     : "";
             if (layoutName.contains("MigLayout") && idx >= 0) {
-                // Insert as its own full-width row right above Matching, keeping Matching & Reset Search intact
-                grandParent.add(row, "span 2", idx);
+                // Insert on its own wrapped row above Matching so it never overlaps the right-side button column
+                grandParent.add(row, "span 2, wrap", idx);
             } else {
                 Object constraints = null;
                 if (grandParent.getLayout() instanceof BorderLayout) {

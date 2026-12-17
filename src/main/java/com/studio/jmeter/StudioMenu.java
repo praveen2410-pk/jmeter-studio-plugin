@@ -3,23 +3,22 @@ package com.studio.jmeter;
 import com.studio.jmeter.align.TreeAlignContextMenu;
 import com.studio.jmeter.compare.JmxCompareDialog;
 import com.studio.jmeter.mapper.VisualMapperFrame;
+import com.studio.jmeter.remote.RemoteManagerMenu;
 import com.studio.jmeter.sla.SlaHighlighterInstaller;
 import com.studio.jmeter.ui.Gui;
 import com.studio.jmeter.ui.LiquidGlassInstaller;
 import com.studio.jmeter.ui.SearchTreeEnhancer;
+import com.studio.jmeter.ui.TamilLanguageMenu;
 import com.studio.jmeter.ui.TextComponentDecorator;
 import com.studio.jmeter.ui.VariableInspectorDialog;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
-import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.KeyStroke;
 import javax.swing.MenuElement;
-import javax.swing.event.MenuEvent;
-import javax.swing.event.MenuListener;
 import org.apache.jmeter.gui.plugin.MenuCreator;
 
 /**
@@ -36,9 +35,13 @@ public class StudioMenu implements MenuCreator {
         return new JMenu[]{menu};
     }
 
-    @Override public boolean localeChanged(MenuElement m) { return false; }
+    @Override public boolean localeChanged(MenuElement m) {
+        return TamilLanguageMenu.handleMenuElementLocaleChanged(m);
+    }
 
-    @Override public void localeChanged() { }
+    @Override public void localeChanged() {
+        TamilLanguageMenu.onLocaleChanged();
+    }
 
     private JMenu build() {
         javax.swing.SwingUtilities.invokeLater(new Runnable() {
@@ -47,6 +50,8 @@ public class StudioMenu implements MenuCreator {
                 TreeAlignContextMenu.install();
                 SearchTreeEnhancer.install();
                 SlaHighlighterInstaller.install();
+                RemoteManagerMenu.install();
+                TamilLanguageMenu.install();
                 LiquidGlassInstaller.install();
             }
         });
@@ -55,25 +60,6 @@ public class StudioMenu implements MenuCreator {
         add(m, "Variable Inspector", KeyStroke.getKeyStroke(KeyEvent.VK_I, mask), new Runnable() { public void run() { VariableInspectorDialog.open(); } });
         add(m, "Visual Mapper", KeyStroke.getKeyStroke(KeyEvent.VK_M, mask), new Runnable() { public void run() { VisualMapperFrame.open(); } });
         add(m, "Compare JMX", KeyStroke.getKeyStroke(KeyEvent.VK_D, mask), new Runnable() { public void run() { JmxCompareDialog.open(); } });
-        m.addSeparator();
-        final JCheckBoxMenuItem darkGlassItem = new JCheckBoxMenuItem("Dark Liquid Glass",
-                LiquidGlassInstaller.isDarkGlassEnabled());
-        darkGlassItem.addActionListener(new ActionListener() {
-            @Override public void actionPerformed(ActionEvent e) {
-                LiquidGlassInstaller.setDarkGlassEnabled(darkGlassItem.isSelected(), darkGlassItem);
-            }
-        });
-        LiquidGlassInstaller.addStateChangeListener(new Runnable() {
-            @Override public void run() { darkGlassItem.setSelected(LiquidGlassInstaller.isDarkGlassEnabled()); }
-        });
-        m.addMenuListener(new MenuListener() {
-            @Override public void menuSelected(MenuEvent e) {
-                darkGlassItem.setSelected(LiquidGlassInstaller.isDarkGlassEnabled());
-            }
-            @Override public void menuDeselected(MenuEvent e) { }
-            @Override public void menuCanceled(MenuEvent e) { }
-        });
-        m.add(darkGlassItem);
         m.addSeparator();
         add(m, "About Studio plugin", null, new Runnable() {
             public void run() {

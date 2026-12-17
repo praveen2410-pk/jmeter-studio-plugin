@@ -9,6 +9,7 @@ import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.AWTEventListener;
 import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseEvent;
@@ -98,18 +99,24 @@ public final class LiquidGlassInstaller implements AWTEventListener {
             UIManager.addPropertyChangeListener(new PropertyChangeListener() {
                 @Override public void propertyChange(PropertyChangeEvent evt) {
                     if ("lookAndFeel".equals(evt.getPropertyName())) {
-                        SwingUtilities.invokeLater(new Runnable() {
-                            @Override public void run() {
-                                if (!switchingInternally) {
-                                    // External L&F choice via JMeter Options -> disable Studio Glass cleanly
-                                    PREFS.putBoolean(PREF_DARK_ENABLED, false);
-                                    uninstallGlassFromVisibleWindows();
+                        if (!switchingInternally) {
+                            // External L&F choice under Options > Look and Feel: persist off cleanly
+                            // and clean Glass-specific delegates after JMeter finishes LookAndFeelCommand.
+                            PREFS.putBoolean(PREF_DARK_ENABLED, false);
+                            try { PREFS.flush(); } catch (Exception ignore) { }
+                            SwingUtilities.invokeLater(new Runnable() {
+                                @Override public void run() {
+                                    if (!isDarkGlassEnabled()) {
+                                        try { uninstallGlassFromVisibleWindows(); } catch (RuntimeException ignore) { }
+                                    }
+                                    ENHANCED.clear();
+                                    notifyStateListeners();
                                 }
-                                ENHANCED.clear();
-                                refreshVisibleWindows();
-                                notifyStateListeners();
-                            }
-                        });
+                            });
+                            return;
+                        }
+                        ENHANCED.clear();
+                        notifyStateListeners();
                     }
                 }
             });
@@ -118,6 +125,9 @@ public final class LiquidGlassInstaller implements AWTEventListener {
         SwingUtilities.invokeLater(new Runnable() {
             @Override public void run() {
                 if (GuiPackage.getInstance() == null) return;
+                if (GuiPackage.getInstance().getMainFrame() != null) {
+                    installLookAndFeelMenuItem(GuiPackage.getInstance().getMainFrame().getJMenuBar());
+                }
                 if (isDarkGlassEnabled()) {
                     if (isLegacyMetalLaf() || !GlassPalette.isDarkTheme()) {
                         applyTheme(true, null, false);
@@ -130,6 +140,41 @@ public final class LiquidGlassInstaller implements AWTEventListener {
                 }
             }
         });
+    }
+
+    static boolean installLookAndFeelMenuItem(JMenuBar menuBar) {
+        if (menuBar == null) return false;
+        JMenu lafMenu = findLookAndFeelMenu(menuBar);
+        if (lafMenu == null) return false;
+        if (Boolean.TRUE.equals(lafMenu.getClientProperty("studio.darkGlass.injected"))) return true;
+        lafMenu.putClientProperty("studio.darkGlass.injected", Boolean.TRUE);
+
+        final JMenuItem item = new JMenuItem("Dark Liquid Glass");
+        item.addActionListener(new ActionListener() {
+            @Override public void actionPerformed(ActionEvent e) {
+                setDarkGlassEnabled(true, item);
+            }
+        });
+        lafMenu.addSeparator();
+        lafMenu.add(item);
+        return true;
+    }
+
+    private static JMenu findLookAndFeelMenu(JMenuBar menuBar) {
+        for (int i = 0; i < menuBar.getMenuCount(); i++) {
+            JMenu m = menuBar.getMenu(i);
+            if (m == null || m.getText() == null) continue;
+            String t = m.getText().trim().toLowerCase();
+            if (t.equals("options") || t.contains("option")) {
+                for (Component c : m.getMenuComponents()) {
+                    if (c instanceof JMenu && ((JMenu) c).getText() != null) {
+                        String sub = ((JMenu) c).getText().trim().toLowerCase();
+                        if (sub.contains("look") && sub.contains("feel")) return (JMenu) c;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     private static boolean isLegacyMetalLaf() {
@@ -146,6 +191,7 @@ public final class LiquidGlassInstaller implements AWTEventListener {
     private static boolean applyTheme(boolean enabled, Component source, boolean promptRestart) {
         if (GuiPackage.getInstance() == null) return false;
         PREFS.putBoolean(PREF_DARK_ENABLED, enabled);
+        try { PREFS.flush(); } catch (Exception ignore) { }
         LookAndFeelCommand.MenuItem item = findTargetLafItem(enabled);
         if (item == null) {
             if (!enabled) uninstallGlassFromVisibleWindows();
@@ -156,7 +202,7 @@ public final class LiquidGlassInstaller implements AWTEventListener {
         }
         switchingInternally = true;
         try {
-            if (!enabled) {
+            if (!enabled && !promptRestart) {
                 uninstallGlassFromVisibleWindows();
             }
             if (promptRestart) {
@@ -165,16 +211,13 @@ public final class LiquidGlassInstaller implements AWTEventListener {
                 LookAndFeelCommand.activateLookAndFeel(item.getCommand());
             }
             ENHANCED.clear();
-            refreshVisibleWindows();
+            if (!promptRestart) refreshVisibleWindows();
             notifyStateListeners();
             return true;
         } catch (Throwable ignore) {
             return false;
         } finally {
-            // Reset strictly after any EDT invokeLater queued by UIManager lookAndFeel change
-            SwingUtilities.invokeLater(new Runnable() {
-                @Override public void run() { switchingInternally = false; }
-            });
+            switchingInternally = false;
         }
     }
 
@@ -231,8 +274,7 @@ public final class LiquidGlassInstaller implements AWTEventListener {
         } else if (root instanceof JMenuItem) {
             GlassPopupSupport.uninstallMenuUI((JMenuItem) root);
         } else if (root instanceof JPopupMenu) {
-            JPopupMenu pm = (JPopupMenu) root;
-            if (pm.getBorder() instanceof GlassPopupSupport.GlassPopupBorder) pm.updateUI();
+            GlassPopupSupport.uninstallPopupMenu((JPopupMenu) root);
         } else if (root instanceof JScrollPane) {
             JScrollPane sp = (JScrollPane) root;
             if (sp.getBorder() instanceof GlassScrollBorder) sp.updateUI();

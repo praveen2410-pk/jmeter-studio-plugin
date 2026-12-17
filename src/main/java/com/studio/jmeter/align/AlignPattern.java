@@ -42,6 +42,9 @@ public final class AlignPattern {
     private static final Pattern LEADING_TOKEN = Pattern.compile(
             "^((?:[A-Za-z]{1,6}[-_.]?)?\\d+)(?=[-_\\.\\s]|$)");
 
+    private static final Pattern DETECT_TWO_LEVEL_PATTERN = Pattern.compile(
+            "^([A-Za-z]{0,6}\\d+)([-_.\\s]+)([A-Za-z]{0,6})(\\d+)([-_.\\s]+|$)");
+
     private static final Pattern DETECT_PATTERN = Pattern.compile(
             "^([A-Za-z]{0,6})(\\d+)([-_.\\s]+|$)");
 
@@ -122,6 +125,22 @@ public final class AlignPattern {
      */
     public static AlignPattern detectFrom(java.util.List<String> names) {
         if (names != null) {
+            for (String raw : names) {
+                if (raw == null) continue;
+                String s = raw.trim();
+                Matcher two = DETECT_TWO_LEVEL_PATTERN.matcher(s);
+                if (two.find()) {
+                    String sep1 = two.group(2);
+                    String pfx = two.group(3);
+                    String digits = two.group(4);
+                    String sep2 = two.group(5);
+                    if (!(sep2.isEmpty() && s.length() > two.end())) {
+                        int pad = digits.startsWith("0") ? Math.max(2, digits.length()) : 1;
+                        String effectiveSep = sep2.isEmpty() ? sep1 : sep2;
+                        return new AlignPattern(pfx, pad, effectiveSep, 1, 1, true, true, true);
+                    }
+                }
+            }
             for (String raw : names) {
                 if (raw == null) continue;
                 String s = raw.trim();

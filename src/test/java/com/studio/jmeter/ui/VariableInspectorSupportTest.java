@@ -161,4 +161,22 @@ class VariableInspectorSupportTest {
         assertEquals("alice,pass1,admin\nbob,pass2,\ncarol,,\n", saved);
         assertEquals(Arrays.asList("username", "password", "role"), cc.names());
     }
+
+    @Test
+    void functionVariablesSectionFollowsScriptVariables() {
+        VariableInspectorDialog.Section[] secs = VariableInspectorDialog.Section.values();
+        assertEquals(7, secs.length);
+        assertEquals(VariableInspectorDialog.Section.SCRIPTS, secs[5]);
+        assertEquals(VariableInspectorDialog.Section.FUNCTIONS, secs[6]);
+        assertEquals("Function Variables", secs[6].title);
+
+        VariableInspectorDialog.VarRow builtIn = new VariableInspectorDialog.VarRow(
+                VariableInspectorDialog.Section.FUNCTIONS,
+                com.studio.jmeter.vars.VariableIndex.Source.FUNCTION,
+                null, "random12Digit", "123456789012", "Function (__Random)",
+                0, true, false, false, false, false,
+                "${__Random(100000000000,999999999999,)}", true);
+        assertEquals("${__Random(100000000000,999999999999,)}", builtIn.expression());
+        assertEquals("Built-in", builtIn.usageText());
+    }
 }

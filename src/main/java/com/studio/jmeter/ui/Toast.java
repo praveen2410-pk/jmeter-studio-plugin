@@ -11,10 +11,10 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 /** Tiny non-modal message shown over a component for ~1.8 seconds. */
-final class Toast {
+public final class Toast {
     private Toast() { }
 
-    static void show(Component c, String msg) {
+    public static void show(Component c, String msg) {
         if (c == null || !c.isShowing()) return;
         Window w = SwingUtilities.getWindowAncestor(c);
         final JWindow t = new JWindow(w);

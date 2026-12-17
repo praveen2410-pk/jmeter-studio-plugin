@@ -289,4 +289,21 @@ class LiquidGlassUiTest {
         }
         fail("LAF not found: " + needle);
     }
+
+    @Test
+    void installsDarkLiquidGlassIntoOptionsLookAndFeelMenuIdempotently() {
+        JMenuBar bar = new JMenuBar();
+        JMenu options = new JMenu("Options");
+        JMenu laf = new JMenu("Look and Feel");
+        laf.add(new JMenuItem("Metal"));
+        options.add(laf);
+        bar.add(options);
+
+        assertTrue(LiquidGlassInstaller.installLookAndFeelMenuItem(bar));
+        int countAfterFirst = laf.getMenuComponentCount(); // Metal + separator + Dark Liquid Glass
+        assertEquals(3, countAfterFirst);
+        assertTrue(LiquidGlassInstaller.installLookAndFeelMenuItem(bar));
+        assertEquals(countAfterFirst, laf.getMenuComponentCount());
+        assertEquals("Dark Liquid Glass", ((JMenuItem) laf.getMenuComponent(2)).getText());
+    }
 }

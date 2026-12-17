@@ -328,6 +328,9 @@ public final class VariableIndex {
                 if (c == ',' && depth == 1) { args.add(cur.toString().trim()); cur.setLength(0); } else cur.append(c);
             }
             args.add(cur.toString().trim());
+            int endIdx = (i < value.length() && value.charAt(i) == ')') ? i + 1 : i;
+            if (endIdx < value.length() && value.charAt(endIdx) == '}') endIdx++;
+            String fnCall = value.substring(m.start(), endIdx);
             String fn = m.group(1);
             if ((fn.equals("P") || fn.equals("property")) && !args.isEmpty()) {
                 String pname = args.get(0);
@@ -343,7 +346,7 @@ public final class VariableIndex {
                     : fn.equals("Random") || fn.equals("RandomString") ? 2 : fn.equals("timeShift") || fn.equals("digest") ? 3
                     : fn.equals("regexFunction") ? 5 : fn.equals("setProperty") ? 0 : args.size() >= 3 ? args.size() - 1 : -1;
             if (idx >= 0 && idx < args.size() && NAME.matcher(args.get(idx)).matches()) {
-                String val = fn.equals("setProperty") && args.size() >= 2 ? args.get(1) : null;
+                String val = fn.equals("setProperty") && args.size() >= 2 ? args.get(1) : cleanSnippet(fnCall);
                 def(args.get(idx), val, fn.equals("setProperty") ? Source.PROPERTY : Source.FUNCTION, n);
             }
         }

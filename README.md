@@ -10,15 +10,15 @@ mvn clean package -Pinstall -Djmeter.home=C:/apache-jmeter-5.6.3     # builds an
 ---
 
 ## Top-Level Menu: `Studio`
-* **Variable Inspector...** (`Ctrl+Alt+I`): Clean 6-section variable explorer, editor, and CSV column manager.
+* **Variable Inspector...** (`Ctrl+Alt+I`): Clean 7-section variable explorer, editor, function catalog, and CSV column manager.
 * **Visual Mapper...** (`Ctrl+Alt+M`): Hierarchy viewer, API dependency graph, and live execution map (with *Add > Listener > Studio Execution Mapper*).
 * **Compare JMX...** (`Ctrl+Alt+D`): Transaction-aware JMX comparison, auto-correlate merge, and CSV export.
-* **Dark Liquid Glass** *(checkbox, unchecked by default)*: Opt-in frosted dark theme built on `Darklaf - One Dark`. Leaves JMeter's `Options > Look and Feel` undisturbed unless checked; unchecking restores JMeter's default `Metal` Look & Feel. Switching prompts JMeter's standard Restart dialog and applies cleanly with or without restart.
+* **Dark Liquid Glass** *(under `Options > Look and Feel`, unchecked by default)*: Opt-in frosted dark theme built on `Darklaf - One Dark`. Leaves JMeter's default Look & Feel undisturbed unless checked; unchecking restores JMeter's default `Metal` Look & Feel. Switching prompts JMeter's standard Restart dialog and applies cleanly with or without restart.
 * **About Studio plugin**: Version and quick shortcuts overview.
 
 ---
 
-## Dark Liquid Glass UI (`Studio > Dark Liquid Glass`)
+## Dark Liquid Glass UI (`Options > Look and Feel > Dark Liquid Glass`)
 * **Semantic Frosted Toolbar Pills**: Emerald green **Run** pill, ruby **Stop / Shutdown** pills, sapphire **File / Open / Save / Templates** pills, violet **Search / Reset / Clear** pills, teal **Start no timers**, and a frosted **Logs / Warning** counter pill.
 * **Capsule `()` Inputs & Dropdowns**: Single-line text fields (`Name`, `Comments`, `Protocol`, `Server Name or IP`, `Port`, `Path`, etc.) and `JComboBox` dropdowns use smooth full-capsule rounded ends with zero sharp corners and soft focus halos.
 * **Smooth Navigation Menus**: Rounded 14px frosted glass dropdown popups (`File`, `Edit`, `Search`, `Run`, `Options`, `Tools`, `Studio`, `Help`, and right-click menus) with rounded selection pills.
@@ -35,7 +35,7 @@ mvn clean package -Pinstall -Djmeter.home=C:/apache-jmeter-5.6.3     # builds an
   * **Validate & Fix...**: Lists syntax issues with line/column, highlight, and per-issue or bulk auto-fixes
   * **Word Wrap**: Toggles line wrapping on `JTextArea` editors
 * **Variables** *(shown only in editable fields, never in read-only response viewers)*:
-  * **Replace selection with variable** / **Insert variable at cursor**: Grouped by variable source with value-matching suggestions
+  * **Replace selection with variable** / **Insert variable at cursor**: Grouped by variable source (including **Function Variables**) with value-matching suggestions
   * **Create variable...**: Opens the Create Variable dialog using the selected text as the value
   * Typing `$` or `${` (or pressing `Ctrl+Space`) opens variable auto-complete; `Ctrl+Z` / `Ctrl+Y` undoes/redoes Studio edits
 * **Correlation**:
@@ -76,19 +76,20 @@ mvn clean package -Pinstall -Djmeter.home=C:/apache-jmeter-5.6.3     # builds an
 ---
 
 ## Variable Inspector (`Studio > Variable Inspector...`)
-Clean 6-section table (`Name | Expression | Value | Source | Usage`) with live **Filter** and **Unused only** toggle per section:
+Clean 7-section table (`Name | Expression | Value | Source | Usage`) with live **Filter** and **Unused only** toggle per section:
 * **All Variables**
 * **CSV Variables** (*Value* displays `Column 1`, `Column 2`, ...)
 * **Correlation Variables** (*Value* displays the extractor's JSONPath / Regex / Boundary / XPath expression)
-* **Parameters** (User Defined Variables, User Parameters, Counters, Generators, Functions, and undefined references)
+* **Parameters** (User Defined Variables, User Parameters, Counters, Generators, and undefined references)
 * **JMeter Properties** (`${__P(...)}`, `${__property(...)}`, `${__setProperty(...)}`, `props.get/put`)
 * **Script Variables** (view-only: `vars.put(...)` / `vars.putObject(...)` variables from JSR223/BeanShell scripts and Post-Processors)
+* **Function Variables** (`Name | Expression | Value` — Source and Usage columns omitted): Auto-loaded **Script JMX Path**, **Script Folder**, auto-discovered **CSV Data Folder / CSV Data Files** near the script or one directory up, timestamps `${__time(,)}`, `${__time(HH:mm:ss,)}`, `${__time(dd-MM-yyyy,)}`, `${__time(dd-MM-yyyy HH:mm:ss.SSS,)}`, 12-digit `${__Random(100000000000,999999999999,)}`, `${__UUID()}`, `${__RandomString(...)}`, `${__timeShift(...)}`, `${__counter(...)}`, `${__threadNum}`, plus script-defined function variables. Supports **Edit / Save** to customize variable names and function expressions, and appears in right-click **Studio > Variables > Replace selection with variable**.
 
 **Actions**:
-* **Add**: Enabled on `CSV Variables`, `Correlation Variables`, `Parameters`, and `JMeter Properties` (disabled on `All Variables` and `Script Variables`).
-* **Copy**: Copies selected or all expressions in the active section.
+* **Add**: Enabled on `CSV Variables`, `Correlation Variables`, `Parameters`, `JMeter Properties`, and `Function Variables` (stores selected or preset function/path variables into User Defined Variables or JMeter Properties).
+* **Copy**: Copies selected or all expressions in the active section (right-click any row to copy **Expression**, **Value / Path**, or **Name**).
 * **Export**: Exports the active section's visible rows to CSV.
-* **Edit / Save**: Two-way editing of **Name** and **Expression** across definitions, `${...}` references (including `FunctionProperty` fields), and `vars.get/put()` scripts; editing CSV **Column N** swaps/reorders `variableNames` alignment on the `CSVDataSet` element (`a,b` -> `b,a`). Disabled on **Script Variables**.
+* **Edit / Save**: Two-way editing of **Name** and **Expression** across definitions, `${...}` references (including `FunctionProperty` fields), and `vars.get/put()` scripts; on **Function Variables**, edits **Name** and **Function Expression** directly and persists overrides; editing CSV **Column N** swaps/reorders `variableNames` alignment on the `CSVDataSet` element (`a,b` -> `b,a`). Disabled on **Script Variables**.
 * **Refresh**: Re-scans the open test plan. Double-clicking any row selects that element in JMeter's tree.
 
 ---

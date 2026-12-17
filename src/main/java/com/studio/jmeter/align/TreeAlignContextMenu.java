@@ -1,5 +1,6 @@
 package com.studio.jmeter.align;
 
+import com.studio.jmeter.pacing.DynamicPacingDialog;
 import com.studio.jmeter.ui.Gui;
 import com.studio.jmeter.ui.StudioUi;
 import java.awt.BorderLayout;
@@ -71,19 +72,29 @@ public final class TreeAlignContextMenu {
         JTree tree = gp.getMainFrame().getTree();
         if (tree == null || popup.getInvoker() != tree) return;
 
-        JMeterTreeNode node = gp.getCurrentNode();
+        final JMeterTreeNode node = gp.getCurrentNode();
         if (node == null || node.getTestElement() == null) return;
 
         TestElement el = node.getTestElement();
         if (el instanceof AbstractThreadGroup) {
             popup.putClientProperty(INJECTED_KEY, Boolean.TRUE);
             JMenuItem item = new JMenuItem("Align Transaction Names");
+            item.setToolTipText("Align Transaction Controllers and Samplers inside this Thread Group");
             item.addActionListener(new ActionListener() {
                 @Override public void actionPerformed(ActionEvent e) {
-                    runQuickAlign(NameAligner.Scope.TRANSACTIONS_IN_SELECTED_TG, "transaction(s)");
+                    runThreadGroupAlign();
                 }
             });
             insertAfterMenuText(popup, "Validate", item);
+
+            JMenuItem pacingItem = new JMenuItem("Dynamic Pacing Setup");
+            pacingItem.setToolTipText("Count timers, validate Thread Group response time, and configure Little's Law pacing");
+            pacingItem.addActionListener(new ActionListener() {
+                @Override public void actionPerformed(ActionEvent e) {
+                    DynamicPacingDialog.openFor(node);
+                }
+            });
+            insertAfterMenuText(popup, "Align Transaction Names", pacingItem);
             popup.pack();
         } else if (el instanceof TransactionController) {
             popup.putClientProperty(INJECTED_KEY, Boolean.TRUE);
@@ -118,6 +129,45 @@ public final class TreeAlignContextMenu {
         }
     }
 
+    private static void runThreadGroupAlign() {
+        GuiPackage gp = GuiPackage.getInstance();
+        JMeterTreeNode selected = gp != null ? gp.getCurrentNode() : null;
+        if (selected == null) return;
+        String targetName = selected.getName();
+
+        NameAligner.ThreadGroupPlan plan = NameAligner.planThreadGroup(selected);
+        if (plan.totalEntries == 0) {
+            Gui.info(Gui.frame(), "No transaction(s) or sampler(s) found under \"" + targetName + "\".");
+            return;
+        }
+
+        int applied = NameAligner.apply(plan.allRows);
+        if (applied == 0) {
+            Gui.info(Gui.frame(), "All " + plan.totalEntries + " transaction(s) and sampler(s) under \"" + targetName + "\" are already aligned.");
+            return;
+        }
+
+        int txApplied = countChanged(plan.transactionRows);
+        int samplerApplied = countChanged(plan.samplerRows);
+        String summaryNoun;
+        if (txApplied > 0 && samplerApplied > 0) {
+            summaryNoun = txApplied + " transaction(s) and " + samplerApplied + " sampler(s)";
+        } else if (txApplied > 0) {
+            summaryNoun = txApplied + " transaction(s)";
+        } else {
+            summaryNoun = samplerApplied + " sampler(s)";
+        }
+        showSaveOrUndoDialog(targetName, summaryNoun, plan.allRows, applied, plan.disabledEntries, true);
+    }
+
+    private static int countChanged(List<NameAligner.AlignRow> rows) {
+        int c = 0;
+        for (NameAligner.AlignRow r : rows) {
+            if (r.apply && r.isChanged()) c++;
+        }
+        return c;
+    }
+
     private static void runQuickAlign(NameAligner.Scope scope, String noun) {
         GuiPackage gp = GuiPackage.getInstance();
         JMeterTreeNode selected = gp != null ? gp.getCurrentNode() : null;
@@ -145,23 +195,23 @@ public final class TreeAlignContextMenu {
             return;
         }
 
-        showSaveOrUndoDialog(targetName, noun, rows, applied, disabledCount);
+        showSaveOrUndoDialog(targetName, applied + " " + noun, rows, applied, disabledCount, false);
     }
 
-    private static void showSaveOrUndoDialog(String targetName, String noun,
+    private static void showSaveOrUndoDialog(String targetName, String summaryCountLabel,
                                              List<NameAligner.AlignRow> rows,
-                                             int applied, int disabledCount) {
+                                             int applied, int disabledCount, boolean showTypeTag) {
         final JDialog dlg = new JDialog(Gui.frame(), "Studio - Name Alignment", true);
         dlg.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-        dlg.setMinimumSize(new Dimension(440, 220));
-        dlg.setSize(480, Math.min(380, 175 + applied * 20));
+        dlg.setMinimumSize(new Dimension(460, 220));
+        dlg.setSize(520, Math.min(400, 175 + applied * 20));
         dlg.setLocationRelativeTo(Gui.frame());
 
         JPanel root = new JPanel(new BorderLayout(0, StudioUi.GAP));
         root.setBorder(StudioUi.outerBorder());
 
         StringBuilder msg = new StringBuilder();
-        msg.append("Aligned ").append(applied).append(' ').append(noun).append(" in \"").append(targetName).append('"');
+        msg.append("Aligned ").append(summaryCountLabel).append(" in \"").append(targetName).append('"');
         if (disabledCount > 0) {
             msg.append(" (").append(disabledCount).append(" disabled skipped)");
         }
@@ -174,6 +224,9 @@ public final class TreeAlignContextMenu {
         StringBuilder details = new StringBuilder();
         for (NameAligner.AlignRow r : rows) {
             if (r.apply && r.isChanged()) {
+                if (showTypeTag) {
+                    details.append('[').append(r.typeLabel).append("] ");
+                }
                 details.append(r.originalName).append("  ->  ").append(r.newName).append('\n');
             }
         }

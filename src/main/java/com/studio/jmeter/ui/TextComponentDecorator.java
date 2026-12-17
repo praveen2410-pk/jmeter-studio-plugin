@@ -5,6 +5,7 @@ import com.studio.jmeter.beautify.Beautifier.Language;
 import com.studio.jmeter.beautify.FormatException;
 import com.studio.jmeter.beautify.Json;
 import com.studio.jmeter.beautify.Linter;
+import com.studio.jmeter.vars.FunctionVariables;
 import com.studio.jmeter.vars.VariableIndex;
 import java.awt.AWTEvent;
 import java.awt.Toolkit;
@@ -196,8 +197,9 @@ public final class TextComponentDecorator implements AWTEventListener {
                 set.add(d.name);
                 if (sel && d.value != null && d.value.equals(selText.trim())) suggested.add(d.name);
             }
+            java.util.List<FunctionVariables.Entry> fnVars = FunctionVariables.discoverFromOpenPlan();
             JMenu ins = new JMenu(sel ? "Replace selection with variable" : "Insert variable at cursor");
-            if (grouped.isEmpty()) { ins.setEnabled(false); }
+            if (grouped.isEmpty() && fnVars.isEmpty()) { ins.setEnabled(false); }
             for (final String name : suggested) {
                 item(ins, "${" + name + "}   (value matches your selection)", true, new Runnable() { public void run() { insertVariable(c, s, e, selText, caret, name); } });
             }
@@ -208,6 +210,18 @@ public final class TextComponentDecorator implements AWTEventListener {
                     item(sm, "${" + name + "}", true, new Runnable() { public void run() { insertVariable(c, s, e, selText, caret, name); } });
                 }
                 ins.add(sm);
+            }
+            if (!fnVars.isEmpty()) {
+                JMenu fm = new JMenu("Function Variables (" + fnVars.size() + ")");
+                for (final FunctionVariables.Entry fe : fnVars) {
+                    String previewExpr = fe.expression.length() > 48
+                            ? fe.expression.substring(0, 45) + "..."
+                            : fe.expression;
+                    item(fm, fe.name + "   -   " + previewExpr, true, new Runnable() {
+                        public void run() { insertText(c, s, e, selText, caret, fe.expression, "Insert function variable"); }
+                    });
+                }
+                ins.add(fm);
             }
             v.add(ins);
             item(v, "Create variable", true, new Runnable() {
@@ -238,14 +252,19 @@ public final class TextComponentDecorator implements AWTEventListener {
 
     /** Replaces exactly the captured selection (or inserts at the captured caret) with ${name}. */
     private static void insertVariable(JTextComponent c, int s, int e, String selText, int caret, String name) {
+        insertText(c, s, e, selText, caret, "${" + name + "}", "Insert variable");
+    }
+
+    /** Replaces the captured selection (or inserts at caret) with an arbitrary variable/function expression. */
+    private static void insertText(JTextComponent c, int s, int e, String selText, int caret, String text, String label) {
         int from, to;
         try {
             if (e > s && e <= c.getDocument().getLength() && c.getText(s, e - s).equals(selText)) { from = s; to = e; }
             else if (c.getSelectionEnd() > c.getSelectionStart()) { from = c.getSelectionStart(); to = c.getSelectionEnd(); }
             else { from = to = Math.min(caret, c.getDocument().getLength()); }
         } catch (BadLocationException ex) { return; }
-        replace(c, from, to, "${" + name + "}", "Insert variable");
-        c.setCaretPosition(from + name.length() + 3);
+        replace(c, from, to, text, label);
+        c.setCaretPosition(from + text.length());
     }
 
     @SuppressWarnings("unchecked")
