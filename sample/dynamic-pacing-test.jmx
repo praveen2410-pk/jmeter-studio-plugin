@@ -25,21 +25,6 @@
         </elementProp>
       </ThreadGroup>
       <hashTree>
-        <TestAction guiclass="TestActionGui" testclass="TestAction" testname="Studio Pacing - Start" enabled="true">
-          <intProp name="ActionProcessor.target">0</intProp>
-          <intProp name="ActionProcessor.action">1</intProp>
-          <stringProp name="ActionProcessor.duration">0</stringProp>
-        </TestAction>
-        <hashTree>
-          <JSR223PreProcessor guiclass="TestBeanGUI" testclass="JSR223PreProcessor" testname="Studio Pacing - Record Start" enabled="true">
-            <stringProp name="scriptLanguage">groovy</stringProp>
-            <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">vars.put(&apos;studio_pacing_start&apos;, String.valueOf(System.currentTimeMillis()))</stringProp>
-            <stringProp name="parameters"></stringProp>
-            <stringProp name="filename"></stringProp>
-          </JSR223PreProcessor>
-          <hashTree/>
-        </hashTree>
         <TransactionController guiclass="TransactionControllerGui" testclass="TransactionController" testname="T01_Login" enabled="true">
           <boolProp name="TransactionController.includeTimers">false</boolProp>
         </TransactionController>
@@ -81,7 +66,7 @@ SampleResult.setResponseMessage(&apos;OK&apos;)</stringProp>
             <hashTree/>
           </hashTree>
         </hashTree>
-        <TransactionController guiclass="TransactionControllerGui" testclass="TransactionController" testname="T02_Browse_Catalog" enabled="true">
+        <TransactionController guiclass="TransactionControllerGui" testclass="TransactionController" testname="T02_Browse_Catalog">
           <boolProp name="TransactionController.includeTimers">false</boolProp>
         </TransactionController>
         <hashTree>
@@ -117,26 +102,6 @@ SampleResult.setResponseData(&apos;{&quot;orderId&quot;:&quot;ORD-1001&quot;,&qu
 SampleResult.setResponseCode(&apos;200&apos;)
 SampleResult.setResponseMessage(&apos;OK&apos;)</stringProp>
           </JSR223Sampler>
-          <hashTree/>
-        </hashTree>
-        <TestAction guiclass="TestActionGui" testclass="TestAction" testname="Studio Pacing - Wait" enabled="true">
-          <intProp name="ActionProcessor.target">0</intProp>
-          <intProp name="ActionProcessor.action">1</intProp>
-          <stringProp name="ActionProcessor.duration">${studio_pacing_wait}</stringProp>
-        </TestAction>
-        <hashTree>
-          <JSR223PreProcessor guiclass="TestBeanGUI" testclass="JSR223PreProcessor" testname="Studio Pacing - Compute Delay" enabled="true">
-            <stringProp name="scriptLanguage">groovy</stringProp>
-            <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="script">String s = vars.get(&apos;studio_pacing_start&apos;)
-long start = (s != null &amp;&amp; !s.isEmpty()) ? Long.parseLong(s) : System.currentTimeMillis()
-long elapsed = Math.max(0L, System.currentTimeMillis() - start)
-long target = 12500L
-long waitMs = Math.max(0L, target - elapsed)
-vars.put(&apos;studio_pacing_wait&apos;, String.valueOf(waitMs))</stringProp>
-            <stringProp name="parameters"></stringProp>
-            <stringProp name="filename"></stringProp>
-          </JSR223PreProcessor>
           <hashTree/>
         </hashTree>
       </hashTree>
