@@ -1,4 +1,9 @@
-# Studio JMeter Plugin (v1.0.0)
+# Studio JMeter Plugin
+
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](CHANGELOG.md)
+[![JMeter](https://img.shields.io/badge/Apache%20JMeter-5.6.3-orange.svg)](https://jmeter.apache.org/)
+[![Java](https://img.shields.io/badge/Java-17%2B-red.svg)](https://adoptium.net/)
+[![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 
 Productivity plugin for **Apache JMeter 5.6.3** (Java 8+) — all features follow JMeter's active Look & Feel.
 
