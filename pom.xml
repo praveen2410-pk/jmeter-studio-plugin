@@ -6,7 +6,7 @@
 
   <groupId>com.studio.jmeter</groupId>
   <artifactId>studio-jmeter-plugin</artifactId>
-  <version>1.1.0</version>
+  <version>1.0.0</version>
   <packaging>jar</packaging>
   <name>Studio JMeter Plugin</name>
   <description>Beautifier, variable tooling, JSON path picker and visual mappers for Apache JMeter 5.6.x</description>
