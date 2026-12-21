@@ -7,6 +7,7 @@ com\studio\jmeter\align\TreeAlignContextMenu$4.class
 com\studio\jmeter\ui\VariableInspectorDialog$12.class
 com\studio\jmeter\pacing\DynamicPacingDialog$1.class
 com\studio\jmeter\ui\TextComponentDecorator$6.class
+com\studio\jmeter\git\JmxUndoRedoStore$ScriptHistory.class
 com\studio\jmeter\compare\JmxMerger$1.class
 com\studio\jmeter\mapper\HierarchyPanel.class
 com\studio\jmeter\ui\TamilLanguageMenu$3.class
@@ -67,6 +68,7 @@ com\studio\jmeter\align\NameAligner$1.class
 com\studio\jmeter\git\JmxBackupStore$BackupResult.class
 com\studio\jmeter\ui\BulkVariableDialog$2.class
 com\studio\jmeter\compare\JmxCompareDialog$21.class
+com\studio\jmeter\git\ToolbarUndoRedoInstaller$ArrowIcon.class
 com\studio\jmeter\vars\VariableIndex$2.class
 com\studio\jmeter\align\TreeAlignContextMenu$6.class
 com\studio\jmeter\pacing\PacingModel$ThroughputUnit.class
@@ -77,6 +79,7 @@ com\studio\jmeter\ui\TextComponentDecorator$14.class
 com\studio\jmeter\ui\VariableInspectorDialog$9.class
 com\studio\jmeter\ui\AutoComplete$1.class
 com\studio\jmeter\ui\CorrelationReplaceDialog$4.class
+com\studio\jmeter\git\ToolbarUndoRedoInstaller$3.class
 com\studio\jmeter\git\GitBackupDialog$18.class
 com\studio\jmeter\ui\VariableInspectorDialog$10.class
 com\studio\jmeter\compare\JmxScript$ScopeDefaults.class
@@ -106,6 +109,7 @@ com\studio\jmeter\pacing\ThreadGroupValidator$ValidationCollector$1.class
 com\studio\jmeter\sla\SlaHighlighterInstaller.class
 com\studio\jmeter\compare\JmxScript$1.class
 com\studio\jmeter\ui\ExtractorDialog$2.class
+com\studio\jmeter\git\ToolbarUndoRedoInstaller$1.class
 com\studio\jmeter\align\TreeAlignContextMenu$7.class
 com\studio\jmeter\beautify\Json$Node.class
 com\studio\jmeter\git\JmxAutoBackupHook.class
@@ -155,6 +159,7 @@ com\studio\jmeter\ui\BulkVariableDialog$10.class
 com\studio\jmeter\ui\ExtractorDialog$7.class
 com\studio\jmeter\pacing\ThreadGroupValidator$Callback.class
 com\studio\jmeter\pacing\DynamicPacingDialog$13.class
+com\studio\jmeter\git\ToolbarUndoRedoInstaller$2.class
 com\studio\jmeter\vars\VariableIndex$Kind.class
 com\studio\jmeter\ui\JsonExtractorDialog.class
 com\studio\jmeter\ui\ExtractorDialog$8.class
@@ -268,6 +273,7 @@ com\studio\jmeter\vars\FunctionVariables$2.class
 com\studio\jmeter\beautify\GraphQlFormatter$Tok.class
 com\studio\jmeter\ui\TextComponentDecorator.class
 com\studio\jmeter\mapper\DependencyModel$Edge.class
+com\studio\jmeter\git\JmxUndoRedoStore.class
 com\studio\jmeter\sla\ListenerTableCopier$HtmlAndTextTransferable.class
 com\studio\jmeter\ui\GlassButtonUI$Tone.class
 com\studio\jmeter\pacing\DynamicPacingApplier.class
@@ -352,6 +358,7 @@ com\studio\jmeter\ui\SearchTreeEnhancer$1.class
 com\studio\jmeter\sla\ListenerTableCopier$TimeUnitMode.class
 com\studio\jmeter\sla\EditTableContentDialog$2.class
 com\studio\jmeter\ui\GlassComboBoxUI.class
+com\studio\jmeter\git\ToolbarUndoRedoInstaller$4.class
 com\studio\jmeter\mapper\ExecutionStats$1.class
 com\studio\jmeter\ui\CorrelationReplaceDialog$3.class
 com\studio\jmeter\beautify\Json.class
@@ -467,6 +474,7 @@ com\studio\jmeter\beautify\BracketScan$Opts.class
 com\studio\jmeter\compare\JmxCompare$ChangeDetail.class
 com\studio\jmeter\compare\JmxCompareDialog$11.class
 com\studio\jmeter\sla\SlaHighlighterDialog$2.class
+com\studio\jmeter\git\ToolbarUndoRedoInstaller.class
 com\studio\jmeter\sla\EditTableContentDialog.class
 com\studio\jmeter\gui\ExecutionMapperVisualizer.class
 com\studio\jmeter\ui\TextComponentDecorator$7.class

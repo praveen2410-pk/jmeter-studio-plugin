@@ -169,9 +169,6 @@ public final class GitService {
         if (rel == null) {
             return new CmdResult(false, -1, "JMX file is outside the Git repository.", false);
         }
-        try {
-            ensureGitignore(repoRoot);
-        } catch (IOException ignore) { }
 
         CmdResult add = run(repoRoot, LOCAL_TIMEOUT_SEC, false, "add", "--", rel);
         if (!add.ok) return add;

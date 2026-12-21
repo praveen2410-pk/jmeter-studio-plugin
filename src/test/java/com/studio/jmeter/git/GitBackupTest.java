@@ -113,6 +113,11 @@ class GitBackupTest {
         Preferences prefs = Preferences.userRoot().node("com/studio/jmeter/git/test/" + System.nanoTime());
         try {
             BackupSettings settings = new BackupSettings(prefs);
+            assertFalse(settings.isAutoOnSave(), "Auto backup on Save must be off by default");
+            assertFalse(settings.isAutoOnRun(), "Auto backup on Run must be off by default");
+            JmxAutoBackupHook.runAutoBackup(jmx, "save", settings);
+            assertEquals(0, new JmxBackupStore().listSnapshots(jmx).size());
+
             settings.setAutoOnSave(true);
             settings.setGitUsername("tester");
             settings.setGitToken("secret-tok");

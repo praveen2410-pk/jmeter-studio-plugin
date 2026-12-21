@@ -22,10 +22,10 @@ public final class BackupSettings {
         this.prefs = prefs;
     }
 
-    public boolean isAutoOnSave() { return prefs.getBoolean(KEY_AUTO_SAVE, true); }
+    public boolean isAutoOnSave() { return prefs.getBoolean(KEY_AUTO_SAVE, false); }
     public void setAutoOnSave(boolean v) { prefs.putBoolean(KEY_AUTO_SAVE, v); }
 
-    public boolean isAutoOnRun() { return prefs.getBoolean(KEY_AUTO_RUN, true); }
+    public boolean isAutoOnRun() { return prefs.getBoolean(KEY_AUTO_RUN, false); }
     public void setAutoOnRun(boolean v) { prefs.putBoolean(KEY_AUTO_RUN, v); }
 
     public String getGitUsername() { return prefs.get(KEY_GIT_USER, ""); }

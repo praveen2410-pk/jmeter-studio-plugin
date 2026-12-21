@@ -55,7 +55,9 @@ Calculate, apply, and validate Thread Group pacing using Little's Law.
 ![Dynamic Pacing Setup](sample/sample_Image/f11.png)
 
 ### 9. Git Support & JMX-Only Backup (`Ctrl+Alt+G`)
-Commit, push, pull, branch, and restore `.jmx` files (Bitbucket / GitHub / GitLab) with encrypted tokens and automatic offline local JMX snapshots (works even without Git installed).
+Commit, push, pull, branch, and restore `.jmx` files (Bitbucket / GitHub / GitLab) with encrypted tokens and optional offline local JMX snapshots (works even without Git installed).
+
+> **Note (Opt-in by default):** Automatic backup, Git commit, and Git push on Save/Run are **off by default** and never modify your `.gitignore` or push to your remote automatically. To enable them, open `Studio > Git & JMX Backup > Setup` and explicitly check **Auto-backup & sync on Save** or **Auto-commit & push on Run**.
 
 ![Git & JMX Backup](sample/sample_Image/f12.png)
 
