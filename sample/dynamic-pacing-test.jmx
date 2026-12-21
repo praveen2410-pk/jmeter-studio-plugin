@@ -65,7 +65,7 @@ username(&quot;test&quot;)</stringProp>
             <hashTree/>
           </hashTree>
         </hashTree>
-        <TransactionController guiclass="TransactionControllerGui" testclass="TransactionController" testname="T02_Browse_Catalog" enabled="true">
+        <TransactionController guiclass="TransactionControllerGui" testclass="TransactionController" testname="T02_Browse_Catalog">
           <boolProp name="TransactionController.includeTimers">false</boolProp>
         </TransactionController>
         <hashTree>
@@ -86,22 +86,6 @@ SampleResult.setResponseMessage(&apos;OK&apos;)</stringProp>
             </UniformRandomTimer>
             <hashTree/>
           </hashTree>
-        </hashTree>
-        <TransactionController guiclass="TransactionControllerGui" testclass="TransactionController" testname="T03_Checkout">
-          <boolProp name="TransactionController.includeTimers">false</boolProp>
-        </TransactionController>
-        <hashTree>
-          <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="03_POST_Checkout" enabled="true">
-            <stringProp name="scriptLanguage">groovy</stringProp>
-            <stringProp name="cacheKey">true</stringProp>
-            <stringProp name="parameters"></stringProp>
-            <stringProp name="filename"></stringProp>
-            <stringProp name="script">Thread.sleep(400L)
-SampleResult.setResponseData(&apos;{&quot;orderId&quot;:&quot;ORD-1001&quot;,&quot;total&quot;:99.50}&apos;, &apos;UTF-8&apos;)
-SampleResult.setResponseCode(&apos;200&apos;)
-SampleResult.setResponseMessage(&apos;OK&apos;)</stringProp>
-          </JSR223Sampler>
-          <hashTree/>
         </hashTree>
       </hashTree>
       <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="Aggregate Report" enabled="true">
