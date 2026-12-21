@@ -40,7 +40,7 @@ final class DependencyPanel extends JPanel {
 
     DependencyPanel() {
         super(new BorderLayout());
-        canvas.setBackground(Color.WHITE);
+        canvas.setBackground(com.studio.jmeter.ui.StudioUi.surfaceBackground());
         canvas.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
                 for (SNode s : model.samplers) {

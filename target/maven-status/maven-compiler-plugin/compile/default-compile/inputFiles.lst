@@ -1,3 +1,4 @@
+C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\git\GitService.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\HistoryDialog.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\beautify\SqlFormatter.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\VariableStore.java
@@ -6,6 +7,7 @@ C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\vars\FunctionVariables.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\align\NameAligner.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\GlassFieldBorder.java
+C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\git\ToolbarUndoRedoInstaller.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\beautify\Json.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\beautify\TextFormatters.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\pacing\PacingModel.java
@@ -18,6 +20,7 @@ C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\sla\ListenerTableCopier.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\GlassPalette.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\StudioMenu.java
+C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\git\JmxUndoRedoStore.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\compare\JmxCompare.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\GlassComboBoxUI.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\mapper\DependencyPanel.java
@@ -36,6 +39,7 @@ C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\BulkVariableDialog.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\FindReplaceDialog.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\SearchTreeEnhancer.java
+C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\git\JmxBackupStore.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\pacing\DynamicPacingApplier.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\sla\SlaRule.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\ParameterizeDialog.java
@@ -43,6 +47,7 @@ C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\beautify\BraceFormatter.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\mapper\DependencyModel.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\VariableInspectorDialog.java
+C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\git\JmxAutoBackupHook.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\sla\SlaHighlighterDialog.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\beautify\FormatException.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\Gui.java
@@ -53,8 +58,10 @@ C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\mapper\HierarchyPanel.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\vars\VariableIndex.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\gui\ExecutionMapperVisualizer.java
+C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\git\BackupSettings.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\ValidateDialog.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\beautify\MarkupFormatter.java
+C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\git\CredentialVault.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\beautify\XPathBuilder.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\sla\SlaHighlighterInstaller.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\CorrelationSupport.java
@@ -62,6 +69,7 @@ C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\pacing\ThreadGroupValidator.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\compare\JmxScript.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\align\TreeAlignContextMenu.java
+C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\git\GitBackupDialog.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\ui\LiquidGlassInstaller.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\align\TransactionSamplerPrefixer.java
 C:\Users\sasikala.anandan\Music\VS\studio-jmeter-plugin\src\main\java\com\studio\jmeter\beautify\BracketScan.java

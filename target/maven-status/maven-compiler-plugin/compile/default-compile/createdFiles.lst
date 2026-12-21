@@ -1,3 +1,4 @@
+com\studio\jmeter\git\GitBackupDialog$13.class
 com\studio\jmeter\ui\ExtractorDialog$Type.class
 com\studio\jmeter\remote\RemoteSystemManagerDialog$6.class
 com\studio\jmeter\mapper\DependencyPanel$1.class
@@ -17,10 +18,12 @@ com\studio\jmeter\vars\PropertyWalker.class
 com\studio\jmeter\ui\CorrelationReplaceDialog$2.class
 com\studio\jmeter\remote\RemoteHostStore$HealthResult.class
 com\studio\jmeter\pacing\ThreadGroupInspector$TimerInfo.class
+com\studio\jmeter\git\GitService$CmdResult.class
 com\studio\jmeter\remote\RemoteManagerMenu$2.class
 com\studio\jmeter\compare\JmxCompareDialog$13.class
 com\studio\jmeter\sla\SlaHighlighterDialog$3.class
 com\studio\jmeter\beautify\Linter.class
+com\studio\jmeter\git\JmxAutoBackupHook$3.class
 com\studio\jmeter\ui\CorrelationSupport$SampleInfo.class
 com\studio\jmeter\pacing\ThreadGroupInspector.class
 com\studio\jmeter\compare\JmxCompareDialog$8.class
@@ -29,6 +32,7 @@ com\studio\jmeter\remote\RemoteSystemManagerDialog$1.class
 com\studio\jmeter\beautify\TextFormatters.class
 com\studio\jmeter\ui\History$Entry.class
 com\studio\jmeter\ui\HistoryDialog$1.class
+com\studio\jmeter\git\GitBackupDialog$4.class
 com\studio\jmeter\sla\SlaHighlighterInstaller$1.class
 com\studio\jmeter\compare\JmxCompareDialog$1.class
 com\studio\jmeter\ui\JsonExtractorDialog$2.class
@@ -50,14 +54,17 @@ com\studio\jmeter\ui\AutoComplete$3.class
 com\studio\jmeter\ui\CorrelationReplaceDialog$7.class
 com\studio\jmeter\pacing\DynamicPacingDialog.class
 com\studio\jmeter\beautify\Linter$2.class
+com\studio\jmeter\git\GitBackupDialog$9.class
 com\studio\jmeter\ui\ParameterizeDialog$2.class
 com\studio\jmeter\sla\SlaHighlighterDialog$5.class
 com\studio\jmeter\sla\SlaTableHighlighter$SlaRendererWrapper.class
+com\studio\jmeter\StudioMenu$7.class
 com\studio\jmeter\sla\ListenerTableCopier$CellData.class
 com\studio\jmeter\ui\LiquidGlassInstaller.class
 com\studio\jmeter\ui\SearchTreeEnhancer$3.class
 com\studio\jmeter\pacing\DynamicPacingApplier$ApplyOptions.class
 com\studio\jmeter\align\NameAligner$1.class
+com\studio\jmeter\git\JmxBackupStore$BackupResult.class
 com\studio\jmeter\ui\BulkVariableDialog$2.class
 com\studio\jmeter\compare\JmxCompareDialog$21.class
 com\studio\jmeter\vars\VariableIndex$2.class
@@ -70,11 +77,13 @@ com\studio\jmeter\ui\TextComponentDecorator$14.class
 com\studio\jmeter\ui\VariableInspectorDialog$9.class
 com\studio\jmeter\ui\AutoComplete$1.class
 com\studio\jmeter\ui\CorrelationReplaceDialog$4.class
+com\studio\jmeter\git\GitBackupDialog$18.class
 com\studio\jmeter\ui\VariableInspectorDialog$10.class
 com\studio\jmeter\compare\JmxScript$ScopeDefaults.class
 com\studio\jmeter\ui\GlassPopupSupport.class
 com\studio\jmeter\remote\RemoteSystemManagerDialog$4.class
 com\studio\jmeter\ui\GlassPalette.class
+com\studio\jmeter\git\JmxUndoRedoStore$1.class
 com\studio\jmeter\ui\GlassPopupSupport$GlassRadioButtonMenuItemUI.class
 com\studio\jmeter\pacing\DynamicPacingDialog$3.class
 com\studio\jmeter\compare\JmxScript.class
@@ -91,6 +100,7 @@ com\studio\jmeter\ui\TamilLanguageMenu$1.class
 com\studio\jmeter\ui\GlassTextFieldUI$1.class
 com\studio\jmeter\ui\AutoComplete$Item.class
 com\studio\jmeter\ui\GlassPalette$1.class
+com\studio\jmeter\git\GitBackupDialog$6.class
 com\studio\jmeter\StudioMenu$5.class
 com\studio\jmeter\pacing\ThreadGroupValidator$ValidationCollector$1.class
 com\studio\jmeter\sla\SlaHighlighterInstaller.class
@@ -98,6 +108,8 @@ com\studio\jmeter\compare\JmxScript$1.class
 com\studio\jmeter\ui\ExtractorDialog$2.class
 com\studio\jmeter\align\TreeAlignContextMenu$7.class
 com\studio\jmeter\beautify\Json$Node.class
+com\studio\jmeter\git\JmxAutoBackupHook.class
+com\studio\jmeter\git\GitBackupDialog$2.class
 com\studio\jmeter\pacing\PacingModel$Result.class
 com\studio\jmeter\ui\VariableInspectorDialog$15.class
 com\studio\jmeter\ui\GlassPopupSupport$GlassMenuUI.class
@@ -126,6 +138,8 @@ com\studio\jmeter\ui\VariableInspectorDialog$VarRow.class
 com\studio\jmeter\remote\RemoteSystemManagerDialog.class
 com\studio\jmeter\ui\StudioUi$1.class
 com\studio\jmeter\beautify\Beautifier$1.class
+com\studio\jmeter\git\JmxBackupStore$1.class
+com\studio\jmeter\git\CredentialVault.class
 com\studio\jmeter\ui\FindReplaceDialog$2.class
 com\studio\jmeter\ui\CorrelationSupport$ResultEntry.class
 com\studio\jmeter\pacing\DynamicPacingApplier$1.class
@@ -146,7 +160,9 @@ com\studio\jmeter\ui\JsonExtractorDialog.class
 com\studio\jmeter\ui\ExtractorDialog$8.class
 com\studio\jmeter\ui\VariableInspectorDialog$14.class
 com\studio\jmeter\sla\SlaTableHighlighter$1.class
+com\studio\jmeter\git\JmxAutoBackupHook$1.class
 com\studio\jmeter\ui\ExtractorDialog$1.class
+com\studio\jmeter\git\GitBackupDialog$3.class
 com\studio\jmeter\ui\BulkVariableDialog.class
 com\studio\jmeter\pacing\DynamicPacingDialog$12.class
 com\studio\jmeter\StudioMenu$2.class
@@ -155,6 +171,7 @@ com\studio\jmeter\remote\RemoteHostStore.class
 com\studio\jmeter\compare\JmxCompare.class
 com\studio\jmeter\mapper\ExecutionStats$Stat.class
 com\studio\jmeter\compare\JmxMerger$CorrelationDictionary$1.class
+com\studio\jmeter\git\GitBackupDialog.class
 com\studio\jmeter\compare\JmxCompare$Options.class
 com\studio\jmeter\sla\SlaHighlighterInstaller$6.class
 com\studio\jmeter\compare\JmxCompare$SamplerDiff.class
@@ -180,6 +197,7 @@ com\studio\jmeter\ui\VariableInspectorDialog$6.class
 com\studio\jmeter\ui\VariableStore$Var.class
 com\studio\jmeter\ui\SearchTreeEnhancer$NameSearchController$1.class
 com\studio\jmeter\pacing\ThreadGroupInspector$ParsedVal.class
+com\studio\jmeter\git\GitBackupDialog$1.class
 com\studio\jmeter\sla\SlaHighlighterInstaller$1$1.class
 com\studio\jmeter\ui\ExtractorDialog$3.class
 com\studio\jmeter\ui\ParameterizeDialog$5.class
@@ -209,6 +227,7 @@ com\studio\jmeter\ui\GlassPopupSupport$1.class
 com\studio\jmeter\ui\VariableInspectorDialog$18.class
 com\studio\jmeter\ui\GlassFieldBorder.class
 com\studio\jmeter\ui\HistoryDialog$3.class
+com\studio\jmeter\git\JmxBackupStore$Snapshot.class
 com\studio\jmeter\ui\VariableInspectorDialog$4.class
 com\studio\jmeter\ui\Gui$2.class
 com\studio\jmeter\ui\VariableStore$2.class
@@ -218,18 +237,23 @@ com\studio\jmeter\ui\VariableInspectorDialog$8.class
 com\studio\jmeter\beautify\BraceFormatter.class
 com\studio\jmeter\beautify\MarkupFormatter.class
 com\studio\jmeter\pacing\ThreadGroupInspector$State.class
+com\studio\jmeter\git\GitService$CommitEntry.class
 com\studio\jmeter\sla\SlaRule.class
 com\studio\jmeter\mapper\VisualMapperFrame.class
 com\studio\jmeter\align\TransactionSamplerPrefixer$1$1.class
 com\studio\jmeter\align\NameAligner$NodeEntry.class
 com\studio\jmeter\compare\JmxCompareDialog$20.class
 com\studio\jmeter\sla\EditTableContentDialog$SlaPreviewRenderer.class
+com\studio\jmeter\git\JmxBackupStore.class
+com\studio\jmeter\git\GitBackupDialog$20.class
 com\studio\jmeter\align\NameAligner$ThreadGroupPlan.class
 com\studio\jmeter\align\NameAligner.class
 com\studio\jmeter\vars\CsvColumns.class
 com\studio\jmeter\ui\ValidateDialog$1.class
 com\studio\jmeter\ui\GlassButtonUI.class
 com\studio\jmeter\ui\TextComponentDecorator$10.class
+com\studio\jmeter\git\GitBackupDialog$5.class
+com\studio\jmeter\git\GitBackupDialog$19.class
 com\studio\jmeter\StudioMenu$6.class
 com\studio\jmeter\ui\JsonExtractorDialog$1.class
 com\studio\jmeter\compare\JmxCompareDialog$7.class
@@ -255,6 +279,7 @@ com\studio\jmeter\pacing\ThreadGroupInspector$TransactionSummary.class
 com\studio\jmeter\ui\ValidateDialog$6.class
 com\studio\jmeter\pacing\ThreadGroupInspector$TxAccumulator.class
 com\studio\jmeter\ui\CorrelationReplaceDialog$1.class
+com\studio\jmeter\git\JmxAutoBackupHook$2.class
 com\studio\jmeter\ui\HistoryDialog$5.class
 com\studio\jmeter\sla\EditTableContentDialog$4.class
 com\studio\jmeter\StudioMenu$1.class
@@ -263,6 +288,7 @@ com\studio\jmeter\sla\SlaHighlighterDialog$4.class
 com\studio\jmeter\ui\FindReplaceDialog$1.class
 com\studio\jmeter\beautify\FormatException.class
 com\studio\jmeter\remote\RemoteManagerMenu$1.class
+com\studio\jmeter\git\GitBackupDialog$14.class
 com\studio\jmeter\ui\GlassScrollBorder.class
 com\studio\jmeter\ui\VariableInspectorDialog$Section.class
 com\studio\jmeter\sla\SlaHighlighterInstaller$7.class
@@ -280,6 +306,7 @@ com\studio\jmeter\beautify\Linter$1.class
 com\studio\jmeter\sla\SlaHighlighterDialog$ColumnRow.class
 com\studio\jmeter\pacing\DynamicPacingDialog$5.class
 com\studio\jmeter\align\TransactionSamplerPrefixer$4.class
+com\studio\jmeter\git\GitBackupDialog$GitTask.class
 com\studio\jmeter\ui\GlassComboBoxUI$2.class
 com\studio\jmeter\ui\GlassPopupSupport$GlassPopupBorder.class
 com\studio\jmeter\vars\VariableIndex$Ref.class
@@ -310,6 +337,7 @@ com\studio\jmeter\ui\CorrelationSupport$2.class
 com\studio\jmeter\ui\SearchTreeEnhancer.class
 com\studio\jmeter\compare\JmxMerger.class
 com\studio\jmeter\vars\VariableIndex$3.class
+com\studio\jmeter\git\GitBackupDialog$7.class
 com\studio\jmeter\ui\History.class
 com\studio\jmeter\compare\JmxCompareDialog$19.class
 com\studio\jmeter\ui\TextComponentDecorator$12.class
@@ -332,6 +360,7 @@ com\studio\jmeter\align\TreeAlignContextMenu$5.class
 com\studio\jmeter\pacing\ThreadGroupValidator$ValidationTreeCloner.class
 com\studio\jmeter\ui\BulkVariableDialog$1.class
 com\studio\jmeter\align\TransactionSamplerPrefixer.class
+com\studio\jmeter\git\GitBackupDialog$17.class
 com\studio\jmeter\sla\SlaHighlighterDialog.class
 com\studio\jmeter\align\NameAligner$AlignRow.class
 com\studio\jmeter\ui\ValidateDialog$4.class
@@ -343,7 +372,9 @@ com\studio\jmeter\ui\TextComponentDecorator$3.class
 com\studio\jmeter\ui\TextComponentDecorator$13.class
 com\studio\jmeter\compare\JmxCompareDialog$10.class
 com\studio\jmeter\compare\JmxScript$SamplerDef.class
+com\studio\jmeter\git\GitBackupDialog$16.class
 com\studio\jmeter\sla\SlaHighlighterDialog$1.class
+com\studio\jmeter\git\GitBackupDialog$10.class
 com\studio\jmeter\pacing\ThreadGroupValidator$ValidationCollector.class
 com\studio\jmeter\sla\EditTableContentDialog$7.class
 com\studio\jmeter\ui\JsonExtractorDialog$4.class
@@ -354,7 +385,9 @@ com\studio\jmeter\ui\CorrelationSupport$ResponseHit.class
 com\studio\jmeter\compare\JmxMerger$CorrelationDictionary.class
 com\studio\jmeter\ui\CorrelationReplaceDialog$5.class
 com\studio\jmeter\ui\BulkVariableDialog$9.class
+com\studio\jmeter\git\GitBackupDialog$8.class
 com\studio\jmeter\pacing\DynamicPacingDialog$9.class
+com\studio\jmeter\git\BackupSettings.class
 com\studio\jmeter\beautify\Linter$3.class
 com\studio\jmeter\vars\FunctionVariables$CsvDiscovery.class
 com\studio\jmeter\ui\ValidateDialog.class
@@ -365,7 +398,9 @@ com\studio\jmeter\align\TreeAlignContextMenu$2.class
 com\studio\jmeter\ui\BulkVariableDialog$3.class
 com\studio\jmeter\ui\LiquidGlassInstaller$1.class
 com\studio\jmeter\vars\Refactor.class
+com\studio\jmeter\git\GitService.class
 com\studio\jmeter\pacing\PacingModel$Input.class
+com\studio\jmeter\git\GitBackupDialog$15.class
 com\studio\jmeter\vars\VariableIndex.class
 com\studio\jmeter\mapper\DependencyPanel$3.class
 com\studio\jmeter\ui\HistoryDialog.class
@@ -405,6 +440,7 @@ com\studio\jmeter\pacing\DynamicPacingDialog$8.class
 com\studio\jmeter\vars\PropertyWalker$1.class
 com\studio\jmeter\vars\FunctionVariables$1.class
 com\studio\jmeter\ui\ValidateDialog$3.class
+com\studio\jmeter\git\GitBackupDialog$12.class
 com\studio\jmeter\beautify\Beautifier$Language.class
 com\studio\jmeter\ui\SearchTreeEnhancer$6.class
 com\studio\jmeter\beautify\XPathBuilder$El.class
@@ -416,6 +452,7 @@ com\studio\jmeter\sla\EditTableContentDialog$8.class
 com\studio\jmeter\pacing\PacingModel$1.class
 com\studio\jmeter\beautify\JsonLint.class
 com\studio\jmeter\vars\FunctionVariables$3.class
+com\studio\jmeter\git\GitBackupDialog$11.class
 com\studio\jmeter\ui\TextComponentDecorator$8.class
 com\studio\jmeter\ui\ValidateDialog$2.class
 com\studio\jmeter\compare\JmxCompare$ChangeKind.class
