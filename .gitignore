@@ -1,0 +1,4 @@
+*.jtl
+*.log
+backups/
+.studio-backups/
