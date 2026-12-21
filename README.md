@@ -10,22 +10,6 @@ Productivity plugin for **Apache JMeter 5.6.3** (Java 17) — all features follo
 ![Studio JMeter Plugin - Dark Liquid Glass UI](sample/sample_Image/f17.png)
 
 ---
-
-## Installation
-
-1. Build the JAR:
-   ```bash
-   mvn clean package
-   ```
-   Or build and copy directly to JMeter:
-   ```bash
-   mvn clean package -Pinstall -Djmeter.home=C:/apache-jmeter-5.6.3
-   ```
-2. Copy `target/studio-jmeter-plugin-1.0.0.jar` to `<JMETER_HOME>/lib/ext/`.
-3. Restart Apache JMeter.
-
----
-
 ## Features
 
 ### 1. Beautifier & Linter
@@ -94,3 +78,19 @@ Manage distributed JMeter remote hosts with Master IP display and live status ch
 - **Compare JMX**: Transaction-aware `.jmx` diffing, auto-correlate merge, and CSV export.
 - **Dark Liquid Glass** (`Options > Look and Feel`): Opt-in frosted dark theme with capsule inputs and semantic toolbar pills.
 - **Tamil Language** (`Options > Choose Language`): Tamil (`தமிழ்`) localization with Tamil-capable font fallback.
+
+---
+## Installation
+
+1. Build the JAR:
+   ```bash
+   mvn clean package
+   ```
+   Or build and copy directly to JMeter:
+   ```bash
+   mvn clean package -Pinstall -Djmeter.home=C:/apache-jmeter-5.6.3
+   ```
+2. Copy `target/studio-jmeter-plugin-1.0.0.jar` to `<JMETER_HOME>/lib/ext/`.
+3. Restart Apache JMeter.
+
+---
