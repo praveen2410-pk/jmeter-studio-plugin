@@ -1,39 +1,25 @@
 # Studio JMeter Plugin — v1.0.0 Release Notes
 
-**Release Tag:** `v1.0.0`  
-**Target JMeter Version:** Apache JMeter 5.6.3  
-**Java Version:** Java 8+
+**Release Tag:** `v1.0.0` | **JMeter:** 5.6.3 | **Java:** 8+
 
 ---
 
-## Highlights
+## What's Included
 
-This is the **v1.0.0** release of **Studio JMeter Plugin**, bundling a full suite of scripting, correlation, parameterization, analysis, and UI productivity tools into a single JMeter `lib/ext` plugin.
-
-### What's Included
-
-- **Variable Inspector (`Ctrl+Alt+I`)**: 7-tab explorer (`All`, `CSV`, `Correlation`, `Parameters`, `JMeter Properties`, `Script Variables`, `Function Variables`) with live filtering, unused-variable detection, two-way refactoring, CSV column reordering, and CSV export.
-- **Correlation & Parameterization**:
-  - Right-click **Find & Create Correlation from selection** with automatic sampler matching across HTTP/Dummy samplers, inline expression validation (JSONPath, Regex, XPath, Boundary), and NeoLoad-style **Search / Replace** across the test plan.
-  - **Create Variable** dialog supporting **User Defined Variables**, **CSV Data Set Config**, and **`user.properties`**.
-  - `${` / `Ctrl+Space` variable auto-complete and `Ctrl+Z` / `Ctrl+Y` undo/redo in text editors.
-- **Beautifier & Linter**: Format, compact, word-wrap, and validate/auto-fix JSON, XML/HTML, SQL, GraphQL, Groovy/JS, YAML, and CSV directly inside JMeter text fields.
-- **Visual Mapper (`Ctrl+Alt+M`)**: Hierarchy view, API dependency graph, and live **Studio Execution Mapper** listener.
-- **Compare JMX (`Ctrl+Alt+D`)**: Transaction-aware `.jmx` diffing, auto-correlate merge, and CSV export.
-- **Dynamic Pacing Setup**: Little's Law pacing calculator and validator for Thread Groups.
-- **Tree & Search Productivity**:
-  - Tree name alignment and **Transaction Controller** child sampler prefixing.
-  - Enhanced `Ctrl+F` tree search for samplers and transactions.
-- **Listener Tools**: SLA threshold highlighter and listener table copy/edit utilities.
-- **Remote System Manager**: Manage remote JMeter servers with Master IP display.
-- **Themes & Localization**:
-  - Opt-in **Dark Liquid Glass** Look & Feel (`Options > Look and Feel > Dark Liquid Glass`).
-  - **Tamil (தமிழ்)** language option under `Options > Choose Language`.
-
----
-
-## Installation
-
-1. Build with `mvn clean package` (or download the release JAR).
-2. Place `studio-jmeter-plugin-*.jar` in `<JMETER_HOME>/lib/ext/`.
-3. Restart Apache JMeter 5.6.3.
+1. **Beautifier & Linter**: Format, compact, word-wrap, and validate/auto-fix JSON, XML/HTML, SQL, GraphQL, Groovy/JS, YAML, and CSV.
+2. **Correlation Value Finder**: Locate dynamic values in View Results Tree responses and auto-match the target sampler.
+3. **Parameterization**: Create variables in User Defined Variables, CSV Data Set Config, or `user.properties`.
+4. **Sampler Aligner & TX Prefixing**: Align sampler/controller names and prefix Transaction Controller child samplers.
+5. **Enhanced `Ctrl+F` Search**: Sampler and transaction name search in JMeter's tree.
+6. **Runtime Aggregate Report SLA**: Highlight Aggregate Report metrics against SLA thresholds during/after runs.
+7. **Copy & Edit Aggregate Results**: Copy listener tables and edit table contents inline.
+8. **Auto Response Extraction**: Create JSONPath, Regex, XPath, and Boundary Extractors from View Results Tree with live validation and Search / Replace.
+9. **Variable Selector & Update**: `${` / `Ctrl+Space` auto-complete, right-click variable replacement, and two-way refactoring.
+10. **Variable Inspector (`Ctrl+Alt+I`)**: Auto-detects all variables across 7 tabs with unused-only filtering and CSV export.
+11. **Dynamic Pacing (Little's Law)**: Thread Group pacing calculator, applier, and validation runner.
+12. **Git & JMX Backup (`Ctrl+Alt+G`)**: JMX-only Git commit/push/pull/branch/restore (encrypted credentials) + offline local `.jmx` snapshots without requiring Git.
+13. **Saved-Script Undo & Redo**: 5-step toolbar `↶` / `↷` buttons that restore saved `.jmx` versions and reload the tree.
+14. **Compare JMX (`Ctrl+Alt+D`)**: Transaction-aware script comparison, auto-correlate merge, and CSV export.
+15. **Visual Mapper (`Ctrl+Alt+M`)**: Test Plan Hierarchy and API Dependency Graph.
+16. **Remote System Manager**: Manage remote JMeter servers with Master IP display.
+17. **Dark Liquid Glass & Tamil Language**: Opt-in Dark Liquid Glass Look & Feel and Tamil (`தமிழ்`) localization.

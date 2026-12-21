@@ -1,4 +1,5 @@
 com\studio\jmeter\ui\LiquidGlassUiTest$2.class
+com\studio\jmeter\git\GitBackupTest.class
 com\studio\jmeter\ui\VariableInspectorSupportTest$1.class
 com\studio\jmeter\beautify\BeautifierTest.class
 com\studio\jmeter\beautify\LinterTest.class

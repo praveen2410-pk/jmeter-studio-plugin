@@ -11,7 +11,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 
-/** Visual Mapper window: Hierarchy, API Dependency and Execution modes. */
+/** Visual Mapper window: Test Plan Hierarchy and API Dependency Graph. */
 public final class VisualMapperFrame extends JFrame {
     private static VisualMapperFrame instance;
     private final HierarchyPanel hierarchy = new HierarchyPanel();
@@ -30,9 +30,8 @@ public final class VisualMapperFrame extends JFrame {
         setSize(1250, 760);
         setLocationRelativeTo(Gui.frame());
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("A. Hierarchy Mapper", new JScrollPane(hierarchy));
-        tabs.addTab("B. API Dependency Mapper", dependency);
-        tabs.addTab("C. Execution Mapper", new ExecutionPanel());
+        tabs.addTab("Test Plan Hierarchy", new JScrollPane(hierarchy));
+        tabs.addTab("API Dependency Graph", dependency);
         JButton refresh = new JButton("Refresh from test plan");
         refresh.addActionListener(new ActionListener() { public void actionPerformed(ActionEvent e) { reload(); } });
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT));

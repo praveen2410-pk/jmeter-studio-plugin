@@ -47,8 +47,15 @@ public final class StudioUi {
     public static Color[] badgeColors(String key) { return GlassPalette.badgeColors(key); }
     public static Icon dotIcon(Color color, int size) { return GlassPalette.dotIcon(color, size); }
 
-    /** Frosted glass card panel with 8px rounded translucent border and top highlight. */
+    /** Card panel: frosted glass when Dark Liquid Glass is active, native JMeter panel otherwise. */
     public static JPanel cardPanel(LayoutManager layout) {
+        if (!LiquidGlassInstaller.isDarkGlassActive()) {
+            JPanel p = new JPanel(layout);
+            p.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createEtchedBorder(),
+                    BorderFactory.createEmptyBorder(8, 10, 8, 10)));
+            return p;
+        }
         JPanel p = new JPanel(layout) {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -83,7 +90,9 @@ public final class StudioUi {
 
     public static JButton primaryButton(String text) {
         JButton b = styleButton(new JButton(text));
-        b.putClientProperty(GlassButtonUI.KEY_PRIMARY, Boolean.TRUE);
+        if (LiquidGlassInstaller.isDarkGlassActive()) {
+            b.putClientProperty(GlassButtonUI.KEY_PRIMARY, Boolean.TRUE);
+        }
         if (b.getFont() != null) b.setFont(b.getFont().deriveFont(Font.BOLD));
         return b;
     }
@@ -93,9 +102,11 @@ public final class StudioUi {
     }
 
     public static JButton styleButton(JButton b) {
-        b.setMargin(new Insets(6, 14, 6, 14));
-        b.setUI(new GlassButtonUI());
-        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        if (LiquidGlassInstaller.isDarkGlassActive()) {
+            b.setMargin(new Insets(6, 14, 6, 14));
+            b.setUI(new GlassButtonUI());
+            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
         return b;
     }
 
@@ -117,11 +128,10 @@ public final class StudioUi {
     public static JScrollPane smoothScroll(Component view) {
         JScrollPane sp = new JScrollPane(view,
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        Border b = LiquidGlassInstaller.isDarkGlassActive()
-                ? (Border) new GlassScrollBorder()
-                : new BorderUIResource(GlassPalette.hairlineBorder());
-        sp.setBorder(b);
-        LiquidGlassInstaller.configureSmoothScroll(sp);
+        if (LiquidGlassInstaller.isDarkGlassActive()) {
+            sp.setBorder(new GlassScrollBorder());
+            LiquidGlassInstaller.configureSmoothScroll(sp);
+        }
         return sp;
     }
 
