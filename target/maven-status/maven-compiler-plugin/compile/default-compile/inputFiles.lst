@@ -10,6 +10,7 @@ C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\compare\JmxMerger.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\remote\RemoteHostStore.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\ui\TamilLanguageMenu.java
+C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\sla\AggregateCustomTableModel.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\mapper\DependencyModel.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\mapper\ExecutionPanel.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\align\TreeAlignContextMenu.java
@@ -44,6 +45,7 @@ C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\ui\Gui.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\git\GitService.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\mapper\HierarchyPanel.java
+C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\sla\CustomVarAggregator.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\git\JmxBackupStore.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\ui\History.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\git\JmxAutoBackupHook.java
@@ -52,6 +54,7 @@ C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\sla\EditTableContentDialog.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\beautify\BracketScan.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\sla\SlaTableHighlighter.java
+C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\sla\AggregateColumnConfig.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\sla\ListenerTableCopier.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\compare\JmxScript.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\ui\ParameterizeDialog.java
@@ -61,6 +64,7 @@ C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\mapper\ExecutionStats.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\beautify\Beautifier.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\compare\JmxCompareDialog.java
+C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\sla\AggregateColumnsDialog.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\ui\StudioUi.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\ui\GlassPalette.java
 C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\src\main\java\com\studio\jmeter\pacing\ThreadGroupValidator.java

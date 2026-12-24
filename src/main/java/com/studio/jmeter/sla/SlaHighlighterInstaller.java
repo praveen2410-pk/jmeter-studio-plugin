@@ -14,7 +14,9 @@ import java.awt.event.ContainerEvent;
 import java.lang.reflect.Field;
 import java.util.Set;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JMenuItem;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -27,13 +29,18 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
+import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableColumn;
+import javax.swing.table.TableColumnModel;
 import org.apache.jmeter.gui.GuiPackage;
 import org.apache.jmeter.gui.JMeterGUIComponent;
 import org.apache.jmeter.gui.MainFrame;
+import org.apache.jmeter.gui.action.ActionRouter;
 import org.apache.jmeter.gui.tree.JMeterTreeNode;
 import org.apache.jmeter.gui.util.FilePanel;
 import org.apache.jmeter.testelement.TestElement;
 import org.apache.jmeter.threads.JMeterContextService;
+import org.apache.jmeter.visualizers.StatGraphVisualizer;
 import org.apache.jmeter.visualizers.StatVisualizer;
 import org.apache.jmeter.visualizers.SummaryReport;
 
@@ -45,6 +52,11 @@ import org.apache.jmeter.visualizers.SummaryReport;
 public final class SlaHighlighterInstaller {
     private static final String BUTTON_INSTALLED_KEY = "studio.sla.btn.installed";
     private static final String TABLE_POPUP_KEY = "studio.sla.table.popup.installed";
+    private static final String CUSTOM_COLS_INSTALLED_KEY = "studio.agg.cols.installed";
+    private static final String CUSTOM_MODEL_KEY = "studio.agg.custom.model";
+    private static final String BASE_RENDERERS_KEY = "studio.agg.base.renderers";
+    private static final java.util.List<StatVisualizer> TRACKED_AGGREGATES =
+            new java.util.concurrent.CopyOnWriteArrayList<StatVisualizer>();
     private static boolean installed;
 
     private SlaHighlighterInstaller() { }
@@ -72,6 +84,11 @@ public final class SlaHighlighterInstaller {
             }
         }, AWTEvent.CONTAINER_EVENT_MASK);
 
+        GuiPackage gp = GuiPackage.getInstance();
+        if (gp != null && gp.getMainFrame() != null) {
+            scanForVisualizers(gp.getMainFrame());
+        }
+
         // Hook right-click popup on Aggregate Report / Summary Report in the JMeter tree
         MenuSelectionManager.defaultManager().addChangeListener(new ChangeListener() {
             @Override public void stateChanged(ChangeEvent e) {
@@ -80,6 +97,25 @@ public final class SlaHighlighterInstaller {
                 } catch (RuntimeException ignore) { }
             }
         });
+
+        try {
+            ActionRouter.getInstance().addPostActionListener(
+                    org.apache.jmeter.gui.action.EditCommand.class, new ActionListener() {
+                        @Override public void actionPerformed(ActionEvent e) {
+                            SwingUtilities.invokeLater(new Runnable() {
+                                @Override public void run() {
+                                    GuiPackage g = GuiPackage.getInstance();
+                                    if (g != null && g.getCurrentGui() instanceof Component) {
+                                        Component gui = (Component) g.getCurrentGui();
+                                        if (gui instanceof StatVisualizer || gui instanceof SummaryReport) {
+                                            enhanceVisualizer(gui);
+                                        }
+                                    }
+                                }
+                            });
+                        }
+                    });
+        } catch (Throwable ignore) { }
     }
 
     private static void scanForVisualizers(Container root) {
@@ -144,6 +180,10 @@ public final class SlaHighlighterInstaller {
         }
         filePanel.revalidate();
         filePanel.repaint();
+
+        if (visualizer instanceof StatVisualizer && table != null) {
+            installAggregateCustomColumns((StatVisualizer) visualizer, filePanel, table);
+        }
 
         if (table != null && !Boolean.TRUE.equals(table.getClientProperty(TABLE_POPUP_KEY))) {
             table.putClientProperty(TABLE_POPUP_KEY, Boolean.TRUE);
@@ -320,7 +360,153 @@ public final class SlaHighlighterInstaller {
             popup.addSeparator();
             popup.add(item);
         }
+        if (StatVisualizer.class.getName().equals(guiClass) && !hasMenuItem(popup, "Custom Columns...")) {
+            JMenuItem colsItem = new JMenuItem("Custom Columns...");
+            colsItem.addActionListener(new ActionListener() {
+                @Override public void actionPerformed(ActionEvent e) {
+                    GuiPackage g = GuiPackage.getInstance();
+                    if (g == null) return;
+                    JMeterGUIComponent gui = g.getGui(el);
+                    if (gui instanceof StatVisualizer) {
+                        enhanceVisualizer((Component) gui);
+                        openCustomColumnsFor((StatVisualizer) gui);
+                    } else {
+                        Gui.info(Gui.frame(), "Select the Aggregate Report first.");
+                    }
+                }
+            });
+            popup.add(colsItem);
+        }
         popup.pack();
+    }
+
+    private static void installAggregateCustomColumns(final StatVisualizer vis, final FilePanel filePanel, final JTable table) {
+        if (Boolean.TRUE.equals(vis.getClientProperty(CUSTOM_COLS_INSTALLED_KEY))) return;
+        vis.putClientProperty(CUSTOM_COLS_INSTALLED_KEY, Boolean.TRUE);
+        if (!TRACKED_AGGREGATES.contains(vis)) {
+            TRACKED_AGGREGATES.add(vis);
+        }
+
+        TableCellRenderer[] baseRenderers = captureBaseRenderers(table);
+        table.putClientProperty(BASE_RENDERERS_KEY, baseRenderers);
+
+        CustomVarAggregator aggregator = new CustomVarAggregator();
+        AggregateColumnConfig initialCfg = AggregateColumnConfig.loadActive();
+        final AggregateCustomTableModel customModel = new AggregateCustomTableModel(
+                table.getModel(), vis, aggregator, initialCfg);
+        table.setModel(customModel);
+        vis.putClientProperty(CUSTOM_MODEL_KEY, customModel);
+        applyColumnRenderers(table, customModel, baseRenderers);
+
+        JButton customColsBtn = new JButton("Custom Columns");
+        customColsBtn.setToolTipText("Choose Aggregate Report columns to show (including Success Count and Fail Count)");
+        customColsBtn.addActionListener(new ActionListener() {
+            @Override public void actionPerformed(ActionEvent e) {
+                openCustomColumnsFor(vis);
+            }
+        });
+
+        Container bottomBar = findBottomActionBar(vis);
+        if (bottomBar != null) {
+            bottomBar.add(customColsBtn);
+            bottomBar.revalidate();
+            bottomBar.repaint();
+            vis.revalidate();
+            vis.repaint();
+        }
+    }
+
+    private static void openCustomColumnsFor(final StatVisualizer vis) {
+        final JTable table = findFirst(vis, JTable.class);
+        Object modelObj = vis.getClientProperty(CUSTOM_MODEL_KEY);
+        if (table == null || !(modelObj instanceof AggregateCustomTableModel)) return;
+        final AggregateCustomTableModel customModel = (AggregateCustomTableModel) modelObj;
+        AggregateColumnsDialog.open(vis, customModel.getConfig(), new AggregateColumnsDialog.ApplyCallback() {
+            @Override public void onApply(AggregateColumnConfig config) {
+                applyConfigToAllTracked(config);
+            }
+        });
+    }
+
+    private static void applyConfigToAllTracked(AggregateColumnConfig config) {
+        for (StatVisualizer vis : TRACKED_AGGREGATES) {
+            JTable table = findFirst(vis, JTable.class);
+            Object modelObj = vis.getClientProperty(CUSTOM_MODEL_KEY);
+            if (table != null && modelObj instanceof AggregateCustomTableModel) {
+                AggregateCustomTableModel customModel = (AggregateCustomTableModel) modelObj;
+                customModel.setConfig(config);
+                Object rObj = table.getClientProperty(BASE_RENDERERS_KEY);
+                TableCellRenderer[] renderers = rObj instanceof TableCellRenderer[] ? (TableCellRenderer[]) rObj : null;
+                applyColumnRenderers(table, customModel, renderers);
+            }
+        }
+    }
+
+    private static TableCellRenderer[] captureBaseRenderers(JTable table) {
+        TableCellRenderer[] statRenderers = null;
+        try {
+            java.lang.reflect.Method gm = StatGraphVisualizer.class.getDeclaredMethod("getRenderers");
+            gm.setAccessible(true);
+            Object r = gm.invoke(null);
+            if (r instanceof TableCellRenderer[]) {
+                statRenderers = (TableCellRenderer[]) r;
+            }
+        } catch (Throwable ignore) { }
+
+        TableColumnModel cm = table.getColumnModel();
+        int count = Math.max(cm != null ? cm.getColumnCount() : 0, statRenderers != null ? statRenderers.length : 0);
+        TableCellRenderer[] out = new TableCellRenderer[count];
+        for (int i = 0; i < count; i++) {
+            TableCellRenderer r = (cm != null && i < cm.getColumnCount()) ? cm.getColumn(i).getCellRenderer() : null;
+            if (r == null && statRenderers != null && i < statRenderers.length) {
+                r = statRenderers[i];
+            }
+            out[i] = r;
+        }
+        return out;
+    }
+
+    private static void applyColumnRenderers(JTable table, AggregateCustomTableModel customModel,
+                                             TableCellRenderer[] baseRenderers) {
+        TableColumnModel cm = table.getColumnModel();
+        if (cm != null) {
+            for (int i = 0; i < cm.getColumnCount(); i++) {
+                AggregateColumnConfig.ColumnEntry entry = customModel.columnAt(i);
+                if (entry == null) continue;
+                TableColumn col = cm.getColumn(i);
+                int baseIdx = AggregateColumnConfig.baseColumnIndex(entry.key);
+                TableCellRenderer renderer = null;
+                if (baseIdx >= 0 && baseRenderers != null && baseIdx < baseRenderers.length) {
+                    renderer = baseRenderers[baseIdx];
+                } else if ((AggregateColumnConfig.COL_SUCCESS_COUNT.equals(entry.key)
+                        || AggregateColumnConfig.COL_FAIL_COUNT.equals(entry.key))
+                        && baseRenderers != null && baseRenderers.length > 1) {
+                    renderer = baseRenderers[1];
+                }
+                if (renderer != null) {
+                    col.setCellRenderer(renderer);
+                }
+            }
+        }
+        SlaTableHighlighter.reapplyIfConfigured(table);
+        table.revalidate();
+        table.repaint();
+    }
+
+    private static Container findBottomActionBar(StatVisualizer vis) {
+        try {
+            Field f = StatVisualizer.class.getDeclaredField("saveTable");
+            f.setAccessible(true);
+            Object btn = f.get(vis);
+            if (btn instanceof JButton && ((JButton) btn).getParent() != null) {
+                return ((JButton) btn).getParent();
+            }
+        } catch (Throwable ignore) { }
+        if (vis.getLayout() instanceof java.awt.BorderLayout) {
+            Component south = ((java.awt.BorderLayout) vis.getLayout()).getLayoutComponent(java.awt.BorderLayout.SOUTH);
+            if (south instanceof Container) return (Container) south;
+        }
+        return null;
     }
 
     private static boolean hasMenuItem(JPopupMenu popup, String text) {

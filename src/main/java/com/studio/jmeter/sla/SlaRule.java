@@ -71,7 +71,7 @@ public final class SlaRule {
         if (h.contains("throughput")) return "/sec";
         if (h.contains("kb/sec") || h.contains("kb/s")) return "KB/s";
         if (h.contains("bytes")) return "B";
-        if (h.contains("sample")) return "count";
+        if (h.contains("sample") || h.contains("count")) return "count";
         return "ms";
     }
 

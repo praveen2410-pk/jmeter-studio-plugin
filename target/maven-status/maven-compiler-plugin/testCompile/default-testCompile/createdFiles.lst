@@ -36,5 +36,6 @@ com\studio\jmeter\ui\VariableInspectorSupportTest.class
 com\studio\jmeter\sla\ListenerTableCopierTest.class
 com\studio\jmeter\sla\SlaRuleTest.class
 com\studio\jmeter\ui\UndoRedoSupportTest.class
+com\studio\jmeter\sla\AggregateCustomColumnsTest.class
 com\studio\jmeter\ui\UndoRedoSupportTest$8.class
 com\studio\jmeter\ui\UndoRedoSupportTest$3.class

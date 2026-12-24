@@ -33,6 +33,15 @@ public final class SlaTableHighlighter {
         table.repaint();
     }
 
+    public static void reapplyIfConfigured(JTable table) {
+        if (table == null) return;
+        SlaRule rule = getRule(table);
+        if (rule != null) {
+            installWrappers(table);
+            table.repaint();
+        }
+    }
+
     private static void installWrappers(JTable table) {
         TableColumnModel cm = table.getColumnModel();
         if (cm == null) return;
