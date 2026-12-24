@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="maven-antrun-" default="main">
+  <target name="main">
+    <copy file="C:\Users\sasikala.anandan\Music\VS\jmeter-toolki-plugin\target/studio-jmeter-plugin-1.0.0.jar" todir="C:/Users/sasikala.anandan/Music/apache-jmeter-5.6.3/lib/ext" overwrite="true" />
+  </target>
+</project>

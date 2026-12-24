@@ -18,44 +18,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class GitBackupTest {
 
     @Test
-    void undoRedoStoreCapsAtFiveStepsAndRestoresFiles(@TempDir File dir) throws Exception {
-        File jmx = new File(dir, "plan.jmx");
-        Files.write(jmx.toPath(), "<jmeterTestPlan>v0</jmeterTestPlan>".getBytes(StandardCharsets.UTF_8));
-
-        JmxUndoRedoStore store = new JmxUndoRedoStore(5);
-        store.recordBaselineIfNeeded(jmx);
-        assertFalse(store.canUndo(jmx));
-        assertFalse(store.canRedo(jmx));
-
-        // Save 6 times -> undo stack capped at 5 (v1..v5), current is v6
-        for (int i = 1; i <= 6; i++) {
-            Files.write(jmx.toPath(), ("<jmeterTestPlan>v" + i + "</jmeterTestPlan>").getBytes(StandardCharsets.UTF_8));
-            assertTrue(store.onSaved(jmx));
-        }
-        assertEquals(5, store.undoCount(jmx));
-        assertEquals(0, store.redoCount(jmx));
-
-        assertTrue(store.undo(jmx));
-        assertEquals("<jmeterTestPlan>v5</jmeterTestPlan>",
-                new String(Files.readAllBytes(jmx.toPath()), StandardCharsets.UTF_8));
-        assertEquals(4, store.undoCount(jmx));
-        assertEquals(1, store.redoCount(jmx));
-
-        assertTrue(store.redo(jmx));
-        assertEquals("<jmeterTestPlan>v6</jmeterTestPlan>",
-                new String(Files.readAllBytes(jmx.toPath()), StandardCharsets.UTF_8));
-        assertEquals(5, store.undoCount(jmx));
-        assertEquals(0, store.redoCount(jmx));
-
-        // Undo once then save a new edit -> redo stack must clear
-        assertTrue(store.undo(jmx));
-        assertEquals(1, store.redoCount(jmx));
-        Files.write(jmx.toPath(), "<jmeterTestPlan>v7</jmeterTestPlan>".getBytes(StandardCharsets.UTF_8));
-        assertTrue(store.onSaved(jmx));
-        assertEquals(0, store.redoCount(jmx));
-    }
-
-    @Test
     void credentialVaultEncryptsAndRedactsSecrets() {
         String secret = "ATBB-my-secret-token-12345";
         String enc = CredentialVault.encrypt(secret);

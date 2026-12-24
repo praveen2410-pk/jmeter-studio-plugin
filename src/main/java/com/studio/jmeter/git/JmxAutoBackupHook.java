@@ -48,16 +48,7 @@ public final class JmxAutoBackupHook {
                     if (ActionNames.SAVE.equals(cmd)
                             || ActionNames.SAVE_AS.equals(cmd)
                             || ActionNames.SAVE_ALL_AS.equals(cmd)) {
-                        GuiPackage gp = GuiPackage.getInstance();
-                        if (gp != null && gp.getTestPlanFile() != null) {
-                            ToolbarUndoRedoInstaller.onPlanSaved(new File(gp.getTestPlanFile()));
-                        }
                         triggerBackup("save");
-                    } else if (ActionNames.OPEN.equals(cmd)) {
-                        GuiPackage gp = GuiPackage.getInstance();
-                        if (gp != null && gp.getTestPlanFile() != null) {
-                            ToolbarUndoRedoInstaller.onPlanOpened(new File(gp.getTestPlanFile()));
-                        }
                     } else if (ActionNames.ACTION_START.equals(cmd)
                             || ActionNames.ACTION_START_NO_TIMERS.equals(cmd)) {
                         triggerBackup("run");
@@ -65,7 +56,6 @@ public final class JmxAutoBackupHook {
                 }
             };
             router.addPostActionListener(org.apache.jmeter.gui.action.Save.class, listener);
-            router.addPostActionListener(org.apache.jmeter.gui.action.Load.class, listener);
             router.addPostActionListener(org.apache.jmeter.gui.action.Start.class, listener);
         } catch (Throwable t) {
             log.debug("Could not install JMX auto-backup hook", t);

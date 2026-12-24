@@ -61,10 +61,8 @@ Commit, push, pull, branch, and restore `.jmx` files (Bitbucket / GitHub / GitLa
 
 ![Git & JMX Backup](sample/sample_Image/f12.png)
 
-### 10. Undo & Redo for Saved Scripts
-Native-themed `↶` / `↷` toolbar buttons (up to 5 saved steps) with instant JMeter tree reload.
-
-![Toolbar Undo & Redo](sample/sample_Image/f13.png)
+### 10. Action-by-Action Undo & Redo (`Ctrl+Z` / `Ctrl+Y`)
+Automatically enables JMeter's native undo history (`undo.history.size=5` by default in `user.properties`, respecting any custom value you set) and adds global `Ctrl+Z` / `Ctrl+Y` (`Ctrl+Shift+Z`) shortcuts for both JMeter tree actions and Notepad-style text editing across unsaved and saved `.jmx` plans.
 
 ### 11. Visual Mapper (`Ctrl+Alt+M`)
 Interactive **Test Plan Hierarchy** and **API Dependency Graph** views.

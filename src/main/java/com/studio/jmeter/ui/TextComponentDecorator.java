@@ -8,14 +8,15 @@ import com.studio.jmeter.beautify.Linter;
 import com.studio.jmeter.vars.FunctionVariables;
 import com.studio.jmeter.vars.VariableIndex;
 import java.awt.AWTEvent;
+import java.awt.KeyEventDispatcher;
+import java.awt.KeyboardFocusManager;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.AWTEventListener;
+import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeSet;
@@ -28,28 +29,31 @@ import javax.swing.JPasswordField;
 import javax.swing.JPopupMenu;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
-import javax.swing.event.DocumentEvent;
-import javax.swing.event.DocumentListener;
-import javax.swing.event.PopupMenuEvent;
-import javax.swing.event.PopupMenuListener;
 import javax.swing.text.AbstractDocument;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.DefaultEditorKit;
 import javax.swing.text.Document;
 import javax.swing.text.JTextComponent;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 import org.apache.jmeter.gui.GuiPackage;
 
 /**
  * Adds the "Studio" submenu to the right-click menu of every JMeter text editor and hooks keyboard shortcuts
- * (Ctrl+Z / Ctrl+Y for Studio changes, ${ auto-complete).
+ * (Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z for Notepad-style text and JMX tree undo/redo, ${ auto-complete).
  *
  * The selection is captured when the mouse is pressed - before the editor can move the caret - so "insert variable"
  * and "parameterize" always act on exactly the text the user selected.
  */
 public final class TextComponentDecorator implements AWTEventListener {
-    private static final String KEY = "studio.decorated", LANG = "studio.lang", UNDO = "studio.undo", REDO = "studio.redo",
-            SEL = "studio.sel", APPLYING = "studio.applying";
+    private static final String KEY = "studio.decorated", LANG = "studio.lang",
+            SEL = "studio.sel", APPLYING = TextUndoSupport.APPLYING_KEY;
     private static boolean installed;
+    private static final KeyEventDispatcher UNDO_DISPATCHER = new KeyEventDispatcher() {
+        @Override public boolean dispatchKeyEvent(KeyEvent e) {
+            return TextUndoSupport.handleGlobalKeyEvent(e);
+        }
+    };
 
     private enum Mode { BEAUTIFY, COMPACT, COPY }
 
@@ -58,7 +62,10 @@ public final class TextComponentDecorator implements AWTEventListener {
     public static synchronized void install() {
         if (installed || GuiPackage.getInstance() == null) return;
         installed = true;
-        Toolkit.getDefaultToolkit().addAWTEventListener(new TextComponentDecorator(), AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
+        TextUndoSupport.installJMeterLifecycleHooks();
+        Toolkit.getDefaultToolkit().addAWTEventListener(new TextComponentDecorator(),
+                AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK | AWTEvent.FOCUS_EVENT_MASK);
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(UNDO_DISPATCHER);
     }
 
     @Override public void eventDispatched(AWTEvent e) {
@@ -74,6 +81,11 @@ public final class TextComponentDecorator implements AWTEventListener {
                     if (en > s) c.putClientProperty(SEL, new int[]{s, en});
                     else if (id == MouseEvent.MOUSE_PRESSED) c.putClientProperty(SEL, null);
                 }
+            } else if (e instanceof FocusEvent) {
+                FocusEvent fe = (FocusEvent) e;
+                if (fe.getID() == FocusEvent.FOCUS_GAINED && fe.getSource() instanceof JTextComponent) {
+                    decorate((JTextComponent) fe.getSource());
+                }
             } else if (e instanceof KeyEvent) {
                 handleKey((KeyEvent) e);
             }
@@ -86,19 +98,15 @@ public final class TextComponentDecorator implements AWTEventListener {
     private void handleKey(final KeyEvent e) {
         if (!(e.getSource() instanceof JTextComponent)) return;
         final JTextComponent c = (JTextComponent) e.getSource();
+        decorate(c);
         if (AutoComplete.handleKey(e)) return;
         if (!c.isEditable() || !c.isShowing() || c instanceof JPasswordField) return;
         if (e.getID() == KeyEvent.KEY_TYPED && (e.getKeyChar() == '$' || e.getKeyChar() == '{')) {
             SwingUtilities.invokeLater(new Runnable() { @Override public void run() { AutoComplete.showIfAfterDollar(c); } });
         } else if (e.getID() == KeyEvent.KEY_PRESSED) {
-            boolean ctrl = e.isControlDown() || e.isMetaDown();
             if (e.getKeyCode() == KeyEvent.VK_SPACE && e.isControlDown()) {
                 e.consume();
                 SwingUtilities.invokeLater(new Runnable() { @Override public void run() { AutoComplete.showAtCaret(c); } });
-            } else if (ctrl && e.getKeyCode() == KeyEvent.VK_Z && !e.isShiftDown() && !stack(c, UNDO).isEmpty()) {
-                e.consume(); undoRedo(c, true);
-            } else if (ctrl && ((e.getKeyCode() == KeyEvent.VK_Y) || (e.getKeyCode() == KeyEvent.VK_Z && e.isShiftDown())) && !stack(c, REDO).isEmpty()) {
-                e.consume(); undoRedo(c, false);
             }
         }
     }
@@ -106,6 +114,9 @@ public final class TextComponentDecorator implements AWTEventListener {
     // -------------------------------------------------------------- decorate
     private static void decorate(final JTextComponent c) {
         if (GuiPackage.getInstance() == null) return;
+        if (c.isEditable() && !(c instanceof JPasswordField)) {
+            TextUndoSupport.attach(c);
+        }
         if (c.getClientProperty(KEY) != null) return;
         c.putClientProperty(KEY, Boolean.TRUE);
         JPopupMenu pm = c.getComponentPopupMenu();
@@ -121,20 +132,13 @@ public final class TextComponentDecorator implements AWTEventListener {
         pm.addSeparator();
         pm.add(studio);
         pm.addPopupMenuListener(new PopupMenuListener() {
-            @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) { fill(studio, c); }
+            @Override public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+                TextUndoSupport.markPopupOpened(c);
+                fill(studio, c);
+            }
             @Override public void popupMenuWillBecomeInvisible(PopupMenuEvent e) { }
             @Override public void popupMenuCanceled(PopupMenuEvent e) { }
         });
-        // any edit that is not ours (typing, JMeter loading another element) invalidates the Studio undo stack
-        DocumentListener dl = new DocumentListener() {
-            private void any() {
-                if (!Boolean.TRUE.equals(c.getClientProperty(APPLYING))) { stack(c, UNDO).clear(); stack(c, REDO).clear(); }
-            }
-            public void insertUpdate(DocumentEvent e) { any(); }
-            public void removeUpdate(DocumentEvent e) { any(); }
-            public void changedUpdate(DocumentEvent e) { }
-        };
-        c.getDocument().addDocumentListener(dl);
     }
 
     private static void editItem(JPopupMenu pm, JTextComponent c, String actionName, String label) {
@@ -267,24 +271,22 @@ public final class TextComponentDecorator implements AWTEventListener {
         c.setCaretPosition(from + text.length());
     }
 
-    @SuppressWarnings("unchecked")
-    private static Deque<String> stack(JTextComponent c, String key) {
-        Deque<String> d = (Deque<String>) c.getClientProperty(key);
-        if (d == null) { d = new ArrayDeque<String>(); c.putClientProperty(key, d); }
-        return d;
-    }
-
     static void replace(JTextComponent c, int from, int to, String text) { replace(c, from, to, text, null); }
 
-    /** Replaces [from,to), records a Studio undo snapshot and (when label != null) a payload-history version. */
+    /** Replaces [from,to), records an undoable edit and (when label != null) a payload-history version. */
     static void replace(JTextComponent c, int from, int to, String text, String historyLabel) {
         String before = c.getText();
         if (historyLabel != null) History.save(c, historyLabel, before);
-        Deque<String> u = stack(c, UNDO);
-        u.push(before);
-        while (u.size() > 50) u.removeLast();
-        stack(c, REDO).clear();
-        apply(c, from, to, text);
+        if (c.isEditable() && !(c instanceof JPasswordField)) {
+            TextUndoSupport.attach(c);
+            JmxTreeUndoManager.instance().markUserTouchedEditor();
+        }
+        TextUndoSupport.beginAtomicEdit(c);
+        try {
+            apply(c, from, to, text);
+        } finally {
+            TextUndoSupport.endAtomicEdit(c);
+        }
     }
 
     private static void apply(JTextComponent c, int from, int to, String text) {
@@ -298,15 +300,6 @@ public final class TextComponentDecorator implements AWTEventListener {
         } finally {
             c.putClientProperty(APPLYING, null);
         }
-    }
-
-    private static void undoRedo(JTextComponent c, boolean undo) {
-        Deque<String> from = stack(c, undo ? UNDO : REDO), to = stack(c, undo ? REDO : UNDO);
-        if (from.isEmpty()) return;
-        to.push(c.getText());
-        String snap = from.pop();
-        apply(c, 0, c.getDocument().getLength(), snap);
-        Toast.show(c, undo ? "Undone" : "Redone");
     }
 
     private static Language languageFor(JTextComponent c, String text) {

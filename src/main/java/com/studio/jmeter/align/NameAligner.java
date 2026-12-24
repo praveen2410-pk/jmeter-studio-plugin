@@ -300,6 +300,7 @@ public final class NameAligner {
             lastUndoSnapshot.clear();
             lastUndoSnapshot.putAll(snapshot);
             Gui.refreshAfterModel();
+            com.studio.jmeter.ui.JmxTreeUndoManager.instance().recordNowIfChanged(true);
         }
         return count;
     }

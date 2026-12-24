@@ -5,11 +5,11 @@ import com.studio.jmeter.align.TreeAlignContextMenu;
 import com.studio.jmeter.compare.JmxCompareDialog;
 import com.studio.jmeter.git.GitBackupDialog;
 import com.studio.jmeter.git.JmxAutoBackupHook;
-import com.studio.jmeter.git.ToolbarUndoRedoInstaller;
 import com.studio.jmeter.mapper.VisualMapperFrame;
 import com.studio.jmeter.remote.RemoteManagerMenu;
 import com.studio.jmeter.sla.SlaHighlighterInstaller;
 import com.studio.jmeter.ui.Gui;
+import com.studio.jmeter.ui.JmxTreeUndoManager;
 import com.studio.jmeter.ui.LiquidGlassInstaller;
 import com.studio.jmeter.ui.SearchTreeEnhancer;
 import com.studio.jmeter.ui.TamilLanguageMenu;
@@ -59,7 +59,7 @@ public class StudioMenu implements MenuCreator {
                 TamilLanguageMenu.install();
                 LiquidGlassInstaller.install();
                 JmxAutoBackupHook.install();
-                ToolbarUndoRedoInstaller.install();
+                JmxTreeUndoManager.install();
             }
         });
         JMenu m = new JMenu("Studio");
@@ -75,7 +75,7 @@ public class StudioMenu implements MenuCreator {
                         + "Top Menu (Studio):\n"
                         + "  - Variable Inspector (Ctrl+Alt+I) | Visual Mapper (Ctrl+Alt+M) | Compare JMX (Ctrl+Alt+D) | Git & JMX Backup (Ctrl+Alt+G)\n\n"
                         + "Right-Click & Editor Tools:\n"
-                        + "  - Studio: Beautifier & Linter, Variables (${ / Ctrl+Space auto-complete), Correlation\n"
+                        + "  - Studio: Beautifier & Linter, Variables (${ / Ctrl+Space auto-complete), Correlation, Ctrl+Z / Ctrl+Y Undo & Redo\n"
                         + "  - Tree: Name Alignment, Transaction Child Prefixing, Dynamic Pacing Setup\n"
                         + "  - Search & Listeners: Enhanced Ctrl+F Search, SLA Highlighter, Table Copy/Edit\n\n"
                         + "Options & Tools:\n"

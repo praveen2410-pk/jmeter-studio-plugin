@@ -248,6 +248,9 @@ public final class TransactionSamplerPrefixer {
                 changed += updateSamplerNames(child, treeModel, prefix, add);
             }
         }
+        if (changed > 0) {
+            com.studio.jmeter.ui.JmxTreeUndoManager.instance().recordNowIfChanged(true);
+        }
         return changed;
     }
 

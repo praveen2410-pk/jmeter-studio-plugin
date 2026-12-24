@@ -85,6 +85,10 @@ class LiquidGlassUiTest {
                     stopBtn.setActionCommand("stop");
                     JButton saveBtn = new JButton(ic);
                     saveBtn.setActionCommand("save");
+                    JButton undoBtn = new JButton(ic);
+                    undoBtn.setActionCommand("undo");
+                    JButton redoBtn = new JButton(ic);
+                    redoBtn.setActionCommand("redo");
                     JButton searchBtn = new JButton(ic);
                     searchBtn.setActionCommand("search_tree");
                     JButton logsBtn = new JButton("0", ic);
@@ -92,6 +96,8 @@ class LiquidGlassUiTest {
                     tb.add(runBtn);
                     tb.add(stopBtn);
                     tb.add(saveBtn);
+                    tb.add(undoBtn);
+                    tb.add(redoBtn);
                     tb.add(searchBtn);
                     tb.add(logsBtn);
 
@@ -131,6 +137,8 @@ class LiquidGlassUiTest {
                     assertTrue(runBtn.getPreferredSize().width >= 70);
                     assertTrue(stopBtn.getUI() instanceof GlassButtonUI);
                     assertTrue(saveBtn.getUI() instanceof GlassButtonUI);
+                    assertTrue(undoBtn.getUI() instanceof GlassButtonUI);
+                    assertTrue(redoBtn.getUI() instanceof GlassButtonUI);
                     assertTrue(searchBtn.getUI() instanceof GlassButtonUI);
                     assertTrue(logsBtn.getUI() instanceof GlassButtonUI);
                     assertTrue(GlassButtonUI.isToolbarBadge(logsBtn));
